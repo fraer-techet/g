@@ -10,6 +10,7 @@ import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.label.ImageLabeling
 import com.google.mlkit.vision.label.defaults.ImageLabelerOptions
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
@@ -86,16 +87,14 @@ class SmartOrganizer(
         return cats
     }
 
-    /**
-     * Runs on Dispatchers.IO with larger batch intervals (every 80 items) so UI thread
-     * never recomposes mid-scroll and maintains locked 120 FPS.
-     */
     suspend fun analyzeLibrary(
         photos: List<PhotoItem>,
         forceRescan: Boolean = false,
         onProgress: (processed: Int, total: Int, updatedBatch: List<PhotoItem>?) -> Unit
     ): List<PhotoItem> = withContext(Dispatchers.IO) {
         if (forceRescan) prefs.clearAnalysisCache()
+        // Let initial thumbnails load & render smoothly first
+        if (!forceRescan) delay(900)
 
         val result = photos.toMutableList()
         val total = result.size
@@ -114,7 +113,7 @@ class SmartOrganizer(
                     dHash = cached.dHash
                 )
             } else {
-                val bmp = decodeThumbnail(item.uri, targetSize = 180)
+                val bmp = decodeThumbnail(item.uri, targetSize = 160)
                 var dHash: Long? = null
                 val aiCats = mutableSetOf<SmartCategory>()
                 val aiTags = mutableListOf<String>()
@@ -140,10 +139,10 @@ class SmartOrganizer(
                 )
                 result[i] = item.copy(categories = mergedCats, aiTags = aiTags.take(6), dHash = dHash)
                 newlyAnalyzed++
-                if (newlyAnalyzed % 4 == 0) yield()
+                if (newlyAnalyzed % 3 == 0) yield()
             }
 
-            if ((i + 1) % 100 == 0 || i == total - 1) {
+            if ((i + 1) % 120 == 0 || i == total - 1) {
                 onProgress(i + 1, total, if (newlyAnalyzed > 0 || i == total - 1) result.toList() else null)
             }
         }

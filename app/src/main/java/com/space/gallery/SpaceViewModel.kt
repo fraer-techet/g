@@ -3,6 +3,7 @@ package com.space.gallery
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.space.gallery.data.DeviceAlbum
 import com.space.gallery.data.DuplicateDetector
 import com.space.gallery.data.DuplicateGroup
 import com.space.gallery.data.GlassConfig
@@ -27,12 +28,15 @@ import kotlinx.coroutines.launch
 data class SpaceUiState(
     val allPhotos: List<PhotoItem> = emptyList(),
     val filteredPhotos: List<PhotoItem> = emptyList(),
+    val deviceAlbums: List<DeviceAlbum> = emptyList(),
     val duplicateGroups: List<DuplicateGroup> = emptyList(),
     val selectedDuplicateIds: Set<Long> = emptySet(),
+    val selectedGridPhotoIds: Set<Long> = emptySet(),
     val categoryCounts: Map<SmartCategory, Int> = emptyMap(),
     val categorySizes: Map<SmartCategory, Long> = emptyMap(),
     val selectedTab: SpaceTab = SpaceTab.LIBRARY,
     val selectedCategory: SmartCategory = SmartCategory.ALL,
+    val selectedAlbum: String? = null,
     val sortOrder: SortOrder = SortOrder.DATE_DESC,
     val searchQuery: String = "",
     val isSearchActive: Boolean = false,
@@ -111,7 +115,7 @@ class SpaceViewModel(application: Application) : AndroidViewModel(application) {
                 forceRescan = forceRescan
             ) { processed, total, batch ->
                 if (batch != null) {
-                    val synced = batch.map { it.copy(isFavorite = it.id in favoriteIds) }
+                    val synced = batch.map { p -> p.copy(isFavorite = p.id in favoriteIds) }
                     applyAndEmit(
                         photos = synced,
                         scanProgress = ScanProgress(
@@ -135,7 +139,7 @@ class SpaceViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
 
-            val finalSynced = analyzed.map { it.copy(isFavorite = it.id in favoriteIds) }
+            val finalSynced = analyzed.map { p -> p.copy(isFavorite = p.id in favoriteIds) }
             val groups = DuplicateDetector.findDuplicateGroups(finalSynced, maxDistance = 5)
             val preselected = groups.flatMap { it.redundantPhotos }.map { it.id }.toSet()
 
@@ -172,11 +176,30 @@ class SpaceViewModel(application: Application) : AndroidViewModel(application) {
             sizes[cat] = matched.sumOf { it.sizeBytes }
         }
 
+        val albums = photos
+            .groupBy { it.bucketName }
+            .map { (bucket, list) ->
+                DeviceAlbum(
+                    name = bucket,
+                    count = list.size,
+                    sizeBytes = list.sumOf { it.sizeBytes },
+                    coverUri = list.first().uri
+                )
+            }
+            .sortedByDescending { it.count }
+
         _uiState.update { state ->
-            val filtered = filterAndSort(photos, state.selectedCategory, state.searchQuery, state.sortOrder)
+            val filtered = filterAndSort(
+                photos = photos,
+                category = state.selectedCategory,
+                album = state.selectedAlbum,
+                query = state.searchQuery,
+                sortOrder = state.sortOrder
+            )
             state.copy(
                 allPhotos = photos,
                 filteredPhotos = filtered,
+                deviceAlbums = albums,
                 duplicateGroups = duplicateGroups,
                 selectedDuplicateIds = selectedDuplicateIds,
                 categoryCounts = counts,
@@ -190,12 +213,14 @@ class SpaceViewModel(application: Application) : AndroidViewModel(application) {
     private fun filterAndSort(
         photos: List<PhotoItem>,
         category: SmartCategory,
+        album: String?,
         query: String,
         sortOrder: SortOrder
     ): List<PhotoItem> {
         val q = query.trim().lowercase()
         val filtered = photos.filter { photo ->
-            val catOk = category == SmartCategory.ALL || category in photo.categories
+            val albumOk = album == null || photo.bucketName == album
+            val catOk = album != null || category == SmartCategory.ALL || category in photo.categories
             val queryOk = if (q.isEmpty()) true else {
                 photo.displayName.lowercase().contains(q) ||
                     photo.bucketName.lowercase().contains(q) ||
@@ -203,7 +228,7 @@ class SpaceViewModel(application: Application) : AndroidViewModel(application) {
                     photo.aiTags.any { it.lowercase().contains(q) } ||
                     photo.categories.any { it.title.lowercase().contains(q) }
             }
-            catOk && queryOk
+            albumOk && catOk && queryOk
         }
 
         return when (sortOrder) {
@@ -216,30 +241,49 @@ class SpaceViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun selectTab(tab: SpaceTab) {
-        _uiState.update { it.copy(selectedTab = tab) }
+        _uiState.update { it.copy(selectedTab = tab, selectedGridPhotoIds = emptySet()) }
     }
 
     fun selectCategory(category: SmartCategory, switchToLibrary: Boolean = false) {
         _uiState.update { state ->
-            val filtered = filterAndSort(state.allPhotos, category, state.searchQuery, state.sortOrder)
+            val filtered = filterAndSort(state.allPhotos, category, null, state.searchQuery, state.sortOrder)
             state.copy(
                 selectedCategory = category,
+                selectedAlbum = null,
                 filteredPhotos = filtered,
+                selectedGridPhotoIds = emptySet(),
                 selectedTab = if (switchToLibrary) SpaceTab.LIBRARY else state.selectedTab
             )
         }
     }
 
+    fun openAlbum(albumName: String) {
+        _uiState.update { state ->
+            val filtered = filterAndSort(state.allPhotos, SmartCategory.ALL, albumName, state.searchQuery, state.sortOrder)
+            state.copy(
+                selectedCategory = SmartCategory.ALL,
+                selectedAlbum = albumName,
+                filteredPhotos = filtered,
+                selectedGridPhotoIds = emptySet(),
+                selectedTab = SpaceTab.LIBRARY
+            )
+        }
+    }
+
+    fun clearLibraryFilter() {
+        selectCategory(SmartCategory.ALL, switchToLibrary = false)
+    }
+
     fun setSortOrder(order: SortOrder) {
         _uiState.update { state ->
-            val filtered = filterAndSort(state.allPhotos, state.selectedCategory, state.searchQuery, order)
+            val filtered = filterAndSort(state.allPhotos, state.selectedCategory, state.selectedAlbum, state.searchQuery, order)
             state.copy(sortOrder = order, filteredPhotos = filtered)
         }
     }
 
     fun setSearchQuery(query: String) {
         _uiState.update { state ->
-            val filtered = filterAndSort(state.allPhotos, state.selectedCategory, query, state.sortOrder)
+            val filtered = filterAndSort(state.allPhotos, state.selectedCategory, state.selectedAlbum, query, state.sortOrder)
             state.copy(searchQuery = query, filteredPhotos = filtered)
         }
     }
@@ -247,7 +291,7 @@ class SpaceViewModel(application: Application) : AndroidViewModel(application) {
     fun setSearchActive(active: Boolean) {
         _uiState.update { state ->
             val newQuery = if (!active) "" else state.searchQuery
-            val filtered = filterAndSort(state.allPhotos, state.selectedCategory, newQuery, state.sortOrder)
+            val filtered = filterAndSort(state.allPhotos, state.selectedCategory, state.selectedAlbum, newQuery, state.sortOrder)
             state.copy(isSearchActive = active, searchQuery = newQuery, filteredPhotos = filtered)
         }
     }
@@ -268,15 +312,44 @@ class SpaceViewModel(application: Application) : AndroidViewModel(application) {
         setGridColumns(next)
     }
 
+    fun toggleGridSelection(photoId: Long) {
+        _uiState.update { state ->
+            val next = state.selectedGridPhotoIds.toMutableSet()
+            if (photoId in next) next.remove(photoId) else next.add(photoId)
+            state.copy(selectedGridPhotoIds = next)
+        }
+    }
+
+    fun clearGridSelection() {
+        _uiState.update { it.copy(selectedGridPhotoIds = emptySet()) }
+    }
+
+    fun favoriteSelectedGridPhotos() {
+        val ids = _uiState.value.selectedGridPhotoIds
+        if (ids.isEmpty()) return
+        val allAlreadyFav = ids.all { it in favoriteIds }
+        if (allAlreadyFav) {
+            favoriteIds.removeAll(ids)
+        } else {
+            favoriteIds.addAll(ids)
+        }
+        prefs.saveFavorites(favoriteIds)
+        val updated = _uiState.value.allPhotos.map { p ->
+            if (p.id in ids) p.copy(isFavorite = p.id in favoriteIds) else p
+        }
+        applyAndEmit(updated)
+        clearGridSelection()
+    }
+
     fun toggleFavorite(photoId: Long) {
         if (photoId in favoriteIds) favoriteIds.remove(photoId) else favoriteIds.add(photoId)
         prefs.saveFavorites(favoriteIds)
 
-        val updated = _uiState.value.allPhotos.map {
-            if (it.id == photoId) it.copy(isFavorite = photoId in favoriteIds) else it
+        val updated = _uiState.value.allPhotos.map { p ->
+            if (p.id == photoId) p.copy(isFavorite = photoId in favoriteIds) else p
         }
-        val updatedViewer = _uiState.value.viewerPhotos.map {
-            if (it.id == photoId) it.copy(isFavorite = photoId in favoriteIds) else it
+        val updatedViewer = _uiState.value.viewerPhotos.map { p ->
+            if (p.id == photoId) p.copy(isFavorite = photoId in favoriteIds) else p
         }
         applyAndEmit(updated)
         _uiState.update { it.copy(viewerPhotos = updatedViewer) }
@@ -330,7 +403,7 @@ class SpaceViewModel(application: Application) : AndroidViewModel(application) {
             refractionDp = preset.refractionDp,
             chromaticDp = preset.chromaticDp,
             blurDp = preset.blurDp,
-            whiteFrostAlpha = preset.whiteFrostAlpha,
+            centerFrostAlpha = preset.centerFrostAlpha,
             specularStrength = preset.specularStrength,
             magnification = preset.magnification,
             bevelWidthDp = preset.bevelWidthDp
@@ -357,15 +430,16 @@ class SpaceViewModel(application: Application) : AndroidViewModel(application) {
         prefs.saveFavorites(favoriteIds)
         val remaining = _uiState.value.allPhotos.filterNot { it.id in deletedIds }
         val groups = DuplicateDetector.findDuplicateGroups(remaining, maxDistance = 5)
-        val remainingSelected = _uiState.value.selectedDuplicateIds - deletedIds
+        val remainingSelectedDup = _uiState.value.selectedDuplicateIds - deletedIds
         applyAndEmit(
             photos = remaining,
             duplicateGroups = groups,
-            selectedDuplicateIds = remainingSelected
+            selectedDuplicateIds = remainingSelectedDup
         )
         _uiState.update { state ->
             val newViewer = state.viewerPhotos.filterNot { it.id in deletedIds }
             state.copy(
+                selectedGridPhotoIds = state.selectedGridPhotoIds - deletedIds,
                 viewerPhotos = newViewer,
                 viewerInitialIndex = if (newViewer.isEmpty()) null else state.viewerInitialIndex?.coerceAtMost(newViewer.lastIndex)
             )

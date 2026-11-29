@@ -86,7 +86,7 @@ fun GlassSettingsOverlay(
                 LiquidGlassSurface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(max = 640.dp)
+                        .heightIn(max = 650.dp)
                         .navigationBarsPadding()
                         .padding(horizontal = 12.dp, vertical = 12.dp)
                         .clickable(
@@ -115,7 +115,7 @@ fun GlassSettingsOverlay(
                                 )
                                 Text(
                                     text = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
-                                        "AGSL 120 FPS · Полная настройка стекла и сетки"
+                                        "AGSL Dual-Zone 120 FPS · R8 Release"
                                     else
                                         "Настройка интерфейса и сетки",
                                     color = AppleInkSecondary,
@@ -157,7 +157,6 @@ fun GlassSettingsOverlay(
 
                         Spacer(modifier = Modifier.height(16.dp))
 
-                        // 1. Glass Generation Presets
                         SectionHeader("СТИЛЬ СТЕКЛА")
                         Row(
                             modifier = Modifier
@@ -191,7 +190,6 @@ fun GlassSettingsOverlay(
 
                         Spacer(modifier = Modifier.height(16.dp))
 
-                        // 2. Accent Color Picker
                         SectionHeader("АКЦЕНТНЫЙ ЦВЕТ APPLE")
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -209,7 +207,7 @@ fun GlassSettingsOverlay(
                                             color = if (selected) Color.White else Color.Transparent,
                                             shape = CircleShape
                                         )
-                                        .clickable { onUpdateConfig { it.copy(accentTheme = theme) } },
+                                        .clickable { onUpdateConfig { cfg -> cfg.copy(accentTheme = theme) } },
                                     contentAlignment = Alignment.Center
                                 ) {
                                     if (selected) {
@@ -226,7 +224,6 @@ fun GlassSettingsOverlay(
 
                         Spacer(modifier = Modifier.height(18.dp))
 
-                        // 3. Optical Shader Sliders
                         SectionHeader("ФИЗИКА ЖИДКОГО СТЕКЛА")
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -243,7 +240,7 @@ fun GlassSettingsOverlay(
                                 checked = config.shaderEnabled,
                                 accentColor = accent,
                                 onCheckedChange = { enabled ->
-                                    onUpdateConfig { it.copy(shaderEnabled = enabled) }
+                                    onUpdateConfig { cfg -> cfg.copy(shaderEnabled = enabled) }
                                 }
                             )
                         }
@@ -252,19 +249,19 @@ fun GlassSettingsOverlay(
                         LiquidGlassSlider(
                             label = "Преломление граней (Refraction)",
                             value = config.refractionDp,
-                            valueRange = 0f..54f,
+                            valueRange = 0f..56f,
                             valueDisplay = "${config.refractionDp.toInt()} dp",
                             accentColor = accent,
-                            onValueChange = { v -> onUpdateConfig { it.copy(refractionDp = v) } }
+                            onValueChange = { v -> onUpdateConfig { cfg -> cfg.copy(refractionDp = v) } }
                         )
                         Spacer(modifier = Modifier.height(10.dp))
                         LiquidGlassSlider(
-                            label = "Ширина выпуклой фаски (Bevel)",
+                            label = "Толщина фаски (Bevel)",
                             value = config.bevelWidthDp,
-                            valueRange = 8f..42f,
+                            valueRange = 8f..36f,
                             valueDisplay = "${config.bevelWidthDp.toInt()} dp",
                             accentColor = accent,
-                            onValueChange = { v -> onUpdateConfig { it.copy(bevelWidthDp = v) } }
+                            onValueChange = { v -> onUpdateConfig { cfg -> cfg.copy(bevelWidthDp = v) } }
                         )
                         Spacer(modifier = Modifier.height(10.dp))
                         LiquidGlassSlider(
@@ -273,7 +270,7 @@ fun GlassSettingsOverlay(
                             valueRange = 0f..10f,
                             valueDisplay = String.format("%.1f", config.chromaticDp),
                             accentColor = accent,
-                            onValueChange = { v -> onUpdateConfig { it.copy(chromaticDp = v) } }
+                            onValueChange = { v -> onUpdateConfig { cfg -> cfg.copy(chromaticDp = v) } }
                         )
                         Spacer(modifier = Modifier.height(10.dp))
                         LiquidGlassSlider(
@@ -282,40 +279,39 @@ fun GlassSettingsOverlay(
                             valueRange = 0f..0.22f,
                             valueDisplay = "+${(config.magnification * 100).toInt()}%",
                             accentColor = accent,
-                            onValueChange = { v -> onUpdateConfig { it.copy(magnification = v) } }
+                            onValueChange = { v -> onUpdateConfig { cfg -> cfg.copy(magnification = v) } }
                         )
                         Spacer(modifier = Modifier.height(10.dp))
                         LiquidGlassSlider(
-                            label = "Белая кристальность (Crystal ↔ Milk)",
-                            value = config.whiteFrostAlpha,
-                            valueRange = 0.04f..0.60f,
-                            valueDisplay = "${(config.whiteFrostAlpha * 100).toInt()}%",
+                            label = "Читаемость центра (Clear ↔ Frost)",
+                            value = config.centerFrostAlpha,
+                            valueRange = 0.14f..0.78f,
+                            valueDisplay = "${(config.centerFrostAlpha * 100).toInt()}%",
                             accentColor = accent,
-                            onValueChange = { v -> onUpdateConfig { it.copy(whiteFrostAlpha = v) } }
+                            onValueChange = { v -> onUpdateConfig { cfg -> cfg.copy(centerFrostAlpha = v) } }
                         )
                         Spacer(modifier = Modifier.height(10.dp))
                         LiquidGlassSlider(
-                            label = "Размытие под стеклом",
+                            label = "Размытие центра стекла",
                             value = config.blurDp,
-                            valueRange = 0f..5f,
+                            valueRange = 0f..6f,
                             valueDisplay = String.format("%.1f", config.blurDp),
                             accentColor = accent,
-                            onValueChange = { v -> onUpdateConfig { it.copy(blurDp = v) } }
+                            onValueChange = { v -> onUpdateConfig { cfg -> cfg.copy(blurDp = v) } }
                         )
                         Spacer(modifier = Modifier.height(10.dp))
                         LiquidGlassSlider(
-                            label = "Яркость белых бликов",
+                            label = "Яркость бликов по контуру",
                             value = config.specularStrength,
                             valueRange = 0.2f..1.35f,
                             valueDisplay = "${(config.specularStrength * 100).toInt()}%",
                             accentColor = accent,
-                            onValueChange = { v -> onUpdateConfig { it.copy(specularStrength = v) } }
+                            onValueChange = { v -> onUpdateConfig { cfg -> cfg.copy(specularStrength = v) } }
                         )
 
                         Spacer(modifier = Modifier.height(18.dp))
 
-                        // 4. Layout & Grid Customization
-                        SectionHeader("СЕТКА И НИЖНИЙ ДОК")
+                        SectionHeader("СЕТКА И УДОБСТВО")
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -353,7 +349,7 @@ fun GlassSettingsOverlay(
                                         .weight(1f)
                                         .clip(RoundedCornerShape(14.dp))
                                         .background(if (active) accent else Color(0xFFF2F3F7))
-                                        .clickable { onUpdateConfig { it.copy(gridSpacing = preset) } }
+                                        .clickable { onUpdateConfig { cfg -> cfg.copy(gridSpacing = preset) } }
                                         .padding(vertical = 9.dp),
                                     contentAlignment = Alignment.Center
                                 ) {
@@ -375,51 +371,67 @@ fun GlassSettingsOverlay(
                             valueDisplay = "${config.dockHeightDp.toInt()} dp",
                             accentColor = accent,
                             onValueChange = { v ->
-                                onUpdateConfig { it.copy(dockHeightDp = v, dockCornerDp = v * 0.5f) }
+                                onUpdateConfig { cfg -> cfg.copy(dockHeightDp = v, dockCornerDp = v * 0.5f) }
                             }
                         )
 
                         Spacer(modifier = Modifier.height(10.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "Заголовки дат в ленте",
-                                color = AppleInkPrimary,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Medium
-                            )
-                            LiquidGlassToggle(
-                                checked = config.showDateHeaders,
-                                accentColor = accent,
-                                onCheckedChange = { enabled -> onUpdateConfig { it.copy(showDateHeaders = enabled) } }
-                            )
-                        }
-
+                        SettingsToggleRow(
+                            title = "Быстрые фильтры в ленте",
+                            checked = config.showQuickFilterBar,
+                            accent = accent,
+                            onCheckedChange = { enabled ->
+                                onUpdateConfig { cfg -> cfg.copy(showQuickFilterBar = enabled) }
+                            }
+                        )
                         Spacer(modifier = Modifier.height(10.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "Значки скриншотов и лайков",
-                                color = AppleInkPrimary,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Medium
-                            )
-                            LiquidGlassToggle(
-                                checked = config.showGridBadges,
-                                accentColor = accent,
-                                onCheckedChange = { enabled -> onUpdateConfig { it.copy(showGridBadges = enabled) } }
-                            )
-                        }
+                        SettingsToggleRow(
+                            title = "Заголовки дат в ленте",
+                            checked = config.showDateHeaders,
+                            accent = accent,
+                            onCheckedChange = { enabled ->
+                                onUpdateConfig { cfg -> cfg.copy(showDateHeaders = enabled) }
+                            }
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        SettingsToggleRow(
+                            title = "Значки скриншотов и лайков",
+                            checked = config.showGridBadges,
+                            accent = accent,
+                            onCheckedChange = { enabled ->
+                                onUpdateConfig { cfg -> cfg.copy(showGridBadges = enabled) }
+                            }
+                        )
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun SettingsToggleRow(
+    title: String,
+    checked: Boolean,
+    accent: Color,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = title,
+            color = AppleInkPrimary,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Medium
+        )
+        LiquidGlassToggle(
+            checked = checked,
+            accentColor = accent,
+            onCheckedChange = onCheckedChange
+        )
     }
 }
 

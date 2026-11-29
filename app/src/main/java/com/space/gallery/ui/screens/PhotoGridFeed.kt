@@ -3,8 +3,12 @@ package com.space.gallery.ui.screens
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,16 +25,20 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Screenshot
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -48,11 +56,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -60,8 +70,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import coil.size.Precision
 import com.space.gallery.data.GlassConfig
 import com.space.gallery.data.PhotoItem
+import com.space.gallery.data.SmartCategory
 import com.space.gallery.data.SortOrder
 import com.space.gallery.ui.glass.AppleInkPrimary
 import com.space.gallery.ui.glass.AppleInkSecondary
@@ -100,10 +112,7 @@ private fun formatScrubberLabel(timestampMs: Long): String {
         .replaceFirstChar { it.uppercase(Locale("ru")) }
 }
 
-/**
- * Pure White Apple iOS 26 / iOS 27 Photos Mosaic Grid.
- * Optimized with cached Coil ImageRequests, RGB_565 decoding, and configurable tile spacing/radius.
- */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun PhotoGridFeed(
     photos: List<PhotoItem>,
@@ -111,24 +120,36 @@ fun PhotoGridFeed(
     sortOrder: SortOrder,
     gridColumns: Int,
     config: GlassConfig,
+    selectedCategory: SmartCategory,
+    selectedAlbum: String?,
+    categoryCounts: Map<SmartCategory, Int>,
+    showQuickFilters: Boolean,
+    selectedPhotoIds: Set<Long>,
     topPadding: Dp,
     bottomPadding: Dp,
     emptyTitle: String,
     emptySubtitle: String,
+    onSelectCategory: (SmartCategory) -> Unit,
+    onGridColumnsChange: (Int) -> Unit,
     onPhotoClick: (Int) -> Unit,
+    onPhotoLongClick: (Long) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
+    val accent = config.accentTheme.color
+    val selectionMode = selectedPhotoIds.isNotEmpty()
+
     val groupByDate = config.showDateHeaders &&
         (sortOrder == SortOrder.DATE_DESC || sortOrder == SortOrder.DATE_ASC)
 
     val gap = config.gridSpacing.gapDp.dp
     val tileCorner = config.gridSpacing.cornerDp.dp
     val decodePx = when {
-        gridColumns >= 5 -> 220
-        gridColumns == 4 -> 280
-        gridColumns == 3 -> 360
-        else -> 480
+        gridColumns >= 5 -> 200
+        gridColumns == 4 -> 260
+        gridColumns == 3 -> 340
+        else -> 460
     }
 
     val entries = remember(photos, groupByDate) {
@@ -152,164 +173,282 @@ fun PhotoGridFeed(
         }
     }
 
-    LazyVerticalGrid(
-        state = gridState,
-        columns = GridCells.Fixed(gridColumns),
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            start = gap,
-            end = gap,
-            top = topPadding,
-            bottom = bottomPadding
-        ),
-        horizontalArrangement = Arrangement.spacedBy(gap),
-        verticalArrangement = Arrangement.spacedBy(gap)
-    ) {
-        if (photos.isEmpty()) {
-            item(span = { GridItemSpan(gridColumns) }) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 110.dp, horizontal = 32.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(64.dp)
-                            .clip(CircleShape)
-                            .background(Color(0xFFF2F2F7)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.PhotoLibrary,
-                            contentDescription = null,
-                            tint = AppleInkSecondary,
-                            modifier = Modifier.size(28.dp)
-                        )
+    val quickChips = remember(categoryCounts) {
+        listOf(
+            SmartCategory.ALL,
+            SmartCategory.SCREENSHOTS,
+            SmartCategory.CAMERA,
+            SmartCategory.PEOPLE,
+            SmartCategory.DOCUMENTS,
+            SmartCategory.SOCIAL,
+            SmartCategory.NATURE,
+            SmartCategory.PETS,
+            SmartCategory.FOOD
+        ).filter { it == SmartCategory.ALL || (categoryCounts[it] ?: 0) > 0 }
+    }
+
+    var pinchAccum by remember { mutableFloatStateOf(1f) }
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .pointerInput(gridColumns) {
+                detectTransformGestures { _, _, zoom, _ ->
+                    if (zoom != 1f) {
+                        pinchAccum *= zoom
+                        if (pinchAccum > 1.28f && gridColumns > 2) {
+                            pinchAccum = 1f
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onGridColumnsChange(gridColumns - 1)
+                        } else if (pinchAccum < 0.76f && gridColumns < 5) {
+                            pinchAccum = 1f
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onGridColumnsChange(gridColumns + 1)
+                        }
                     }
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Text(
-                        text = emptyTitle,
-                        color = AppleInkPrimary,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = emptySubtitle,
-                        color = AppleInkSecondary,
-                        fontSize = 13.sp
-                    )
                 }
             }
-        } else {
-            items(
-                items = entries,
-                key = { entry ->
-                    when (entry) {
-                        is GridEntry.DateHeader -> entry.key
-                        is GridEntry.PhotoTile -> entry.photo.id
-                    }
-                },
-                span = { entry ->
-                    when (entry) {
-                        is GridEntry.DateHeader -> GridItemSpan(gridColumns)
-                        is GridEntry.PhotoTile -> GridItemSpan(1)
-                    }
-                },
-                contentType = { entry ->
-                    when (entry) {
-                        is GridEntry.DateHeader -> "header"
-                        is GridEntry.PhotoTile -> "photo"
+    ) {
+        LazyVerticalGrid(
+            state = gridState,
+            columns = GridCells.Fixed(gridColumns),
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                start = gap,
+                end = gap,
+                top = topPadding,
+                bottom = bottomPadding
+            ),
+            horizontalArrangement = Arrangement.spacedBy(gap),
+            verticalArrangement = Arrangement.spacedBy(gap)
+        ) {
+            // Quick 1-Tap Filter Bar (Screenshots, Camera, People, Docs...)
+            if (showQuickFilters && config.showQuickFilterBar && selectedAlbum == null && quickChips.size > 1) {
+                item(span = { GridItemSpan(gridColumns) }, contentType = "chips") {
+                    LazyRow(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 2.dp, bottom = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        contentPadding = PaddingValues(horizontal = 14.dp)
+                    ) {
+                        items(quickChips, key = { it.id }) { cat ->
+                            val active = cat == selectedCategory
+                            val count = categoryCounts[cat] ?: 0
+                            Row(
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(if (active) accent else Color(0xFFF2F3F7))
+                                    .clickable { onSelectCategory(cat) }
+                                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = cat.title,
+                                    color = if (active) Color.White else AppleInkPrimary,
+                                    fontSize = 13.sp,
+                                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium
+                                )
+                                if (cat != SmartCategory.ALL) {
+                                    Spacer(modifier = Modifier.width(5.dp))
+                                    Text(
+                                        text = "$count",
+                                        color = if (active) Color.White.copy(alpha = 0.8f) else AppleInkSecondary,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
-            ) { entry ->
-                when (entry) {
-                    is GridEntry.DateHeader -> {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.Bottom
-                        ) {
-                            Text(
-                                text = entry.label,
-                                color = AppleInkPrimary,
-                                fontSize = 20.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = (-0.4).sp
-                            )
-                            Text(
-                                text = "${entry.count}",
-                                color = AppleInkSecondary,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Medium
-                            )
-                        }
-                    }
+            }
 
-                    is GridEntry.PhotoTile -> {
-                        val photo = entry.photo
-                        val imageRequest = remember(photo.id, decodePx) {
-                            ImageRequest.Builder(context)
-                                .data(photo.uri)
-                                .size(decodePx)
-                                .crossfade(false)
-                                .build()
-                        }
-
+            if (photos.isEmpty()) {
+                item(span = { GridItemSpan(gridColumns) }) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 100.dp, horizontal = 32.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
                         Box(
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .aspectRatio(1f)
-                                .clip(RoundedCornerShape(tileCorner))
-                                .background(Color(0xFFF2F2F7))
-                                .clickable { onPhotoClick(entry.photoIndex) }
+                                .size(64.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFFF2F3F7)),
+                            contentAlignment = Alignment.Center
                         ) {
-                            AsyncImage(
-                                model = imageRequest,
-                                contentDescription = photo.displayName,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize()
+                            Icon(
+                                imageVector = Icons.Rounded.PhotoLibrary,
+                                contentDescription = null,
+                                tint = AppleInkSecondary,
+                                modifier = Modifier.size(28.dp)
                             )
+                        }
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Text(
+                            text = emptyTitle,
+                            color = AppleInkPrimary,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = emptySubtitle,
+                            color = AppleInkSecondary,
+                            fontSize = 13.sp
+                        )
+                    }
+                }
+            } else {
+                items(
+                    items = entries,
+                    key = { entry ->
+                        when (entry) {
+                            is GridEntry.DateHeader -> entry.key
+                            is GridEntry.PhotoTile -> entry.photo.id
+                        }
+                    },
+                    span = { entry ->
+                        when (entry) {
+                            is GridEntry.DateHeader -> GridItemSpan(gridColumns)
+                            is GridEntry.PhotoTile -> GridItemSpan(1)
+                        }
+                    },
+                    contentType = { entry ->
+                        when (entry) {
+                            is GridEntry.DateHeader -> "header"
+                            is GridEntry.PhotoTile -> "photo"
+                        }
+                    }
+                ) { entry ->
+                    when (entry) {
+                        is GridEntry.DateHeader -> {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.Bottom
+                            ) {
+                                Text(
+                                    text = entry.label,
+                                    color = AppleInkPrimary,
+                                    fontSize = 20.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = (-0.4).sp
+                                )
+                                Text(
+                                    text = "${entry.count}",
+                                    color = AppleInkSecondary,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
+                        }
 
-                            if (config.showGridBadges && (photo.isFavorite || photo.isScreenshot)) {
-                                Box(
-                                    modifier = Modifier
-                                        .align(Alignment.BottomCenter)
-                                        .fillMaxWidth()
-                                        .height(26.dp)
-                                        .background(
-                                            Brush.verticalGradient(
-                                                listOf(Color.Transparent, Color.Black.copy(alpha = 0.44f))
+                        is GridEntry.PhotoTile -> {
+                            val photo = entry.photo
+                            val isSelected = photo.id in selectedPhotoIds
+                            val imageRequest = remember(photo.id, decodePx) {
+                                ImageRequest.Builder(context)
+                                    .data(photo.uri)
+                                    .size(decodePx)
+                                    .precision(Precision.INEXACT)
+                                    .crossfade(false)
+                                    .build()
+                            }
+
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .aspectRatio(1f)
+                                    .clip(RoundedCornerShape(tileCorner))
+                                    .background(Color(0xFFF2F2F7))
+                                    .then(
+                                        if (isSelected) Modifier.border(3.dp, accent, RoundedCornerShape(tileCorner))
+                                        else Modifier
+                                    )
+                                    .combinedClickable(
+                                        onClick = {
+                                            if (selectionMode) {
+                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                onPhotoLongClick(photo.id)
+                                            } else {
+                                                onPhotoClick(entry.photoIndex)
+                                            }
+                                        },
+                                        onLongClick = {
+                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            onPhotoLongClick(photo.id)
+                                        }
+                                    )
+                            ) {
+                                AsyncImage(
+                                    model = imageRequest,
+                                    contentDescription = photo.displayName,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+
+                                if (isSelected) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .background(accent.copy(alpha = 0.18f))
+                                    )
+                                }
+
+                                if (selectionMode) {
+                                    Icon(
+                                        imageVector = if (isSelected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                                        contentDescription = null,
+                                        tint = if (isSelected) accent else Color.White,
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .padding(6.dp)
+                                            .size(22.dp)
+                                    )
+                                }
+
+                                if (!selectionMode && config.showGridBadges && (photo.isFavorite || photo.isScreenshot)) {
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.BottomCenter)
+                                            .fillMaxWidth()
+                                            .height(26.dp)
+                                            .background(
+                                                Brush.verticalGradient(
+                                                    listOf(Color.Transparent, Color.Black.copy(alpha = 0.44f))
+                                                )
                                             )
-                                        )
-                                )
-                            }
+                                    )
+                                }
 
-                            if (config.showGridBadges && photo.isScreenshot) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Screenshot,
-                                    contentDescription = "Скриншот",
-                                    tint = Color.White,
-                                    modifier = Modifier
-                                        .align(Alignment.BottomStart)
-                                        .padding(5.dp)
-                                        .size(13.dp)
-                                )
-                            }
+                                if (!selectionMode && config.showGridBadges && photo.isScreenshot) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Screenshot,
+                                        contentDescription = "Скриншот",
+                                        tint = Color.White,
+                                        modifier = Modifier
+                                            .align(Alignment.BottomStart)
+                                            .padding(5.dp)
+                                            .size(13.dp)
+                                    )
+                                }
 
-                            if (config.showGridBadges && photo.isFavorite) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Favorite,
-                                    contentDescription = "Избранное",
-                                    tint = Color(0xFFFF2D55),
-                                    modifier = Modifier
-                                        .align(Alignment.BottomEnd)
-                                        .padding(5.dp)
-                                        .size(14.dp)
-                                )
+                                if (!selectionMode && config.showGridBadges && photo.isFavorite) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Favorite,
+                                        contentDescription = "Избранное",
+                                        tint = Color(0xFFFF2D55),
+                                        modifier = Modifier
+                                            .align(Alignment.BottomEnd)
+                                            .padding(5.dp)
+                                            .size(14.dp)
+                                    )
+                                }
                             }
                         }
                     }
@@ -319,9 +458,6 @@ fun PhotoGridFeed(
     }
 }
 
-/**
- * Interactive Right-Edge Apple White Liquid Glass Date Scrubber.
- */
 @Composable
 fun LiquidGlassFastScroller(
     photos: List<PhotoItem>,

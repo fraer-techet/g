@@ -55,26 +55,26 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import coil.size.Precision
 import com.space.gallery.SpaceUiState
 import com.space.gallery.data.SmartCategory
 import com.space.gallery.data.formatFileSize
 import com.space.gallery.ui.glass.AppleInkPrimary
 import com.space.gallery.ui.glass.AppleInkSecondary
 
-/**
- * Pure Apple iOS 26 / iOS 27 White Collections layout.
- */
 @Composable
 fun SmartSpaceScreen(
     state: SpaceUiState,
     topPadding: Dp,
     bottomPadding: Dp,
     onOpenCategory: (SmartCategory) -> Unit,
+    onOpenAlbum: (String) -> Unit,
     onOpenDuplicates: () -> Unit,
     onRescan: () -> Unit,
     modifier: Modifier = Modifier
@@ -151,7 +151,7 @@ fun SmartSpaceScreen(
                                 text = if (state.scanProgress.isScanning)
                                     state.scanProgress.stageTitle
                                 else
-                                    "Офлайн AI · ${state.allPhotos.size} фото разложено",
+                                    "Офлайн AI · ${state.allPhotos.size} фото · ${state.deviceAlbums.size} папок",
                                 color = AppleInkSecondary,
                                 fontSize = 12.sp
                             )
@@ -195,6 +195,69 @@ fun SmartSpaceScreen(
                         trackColor = accent.copy(alpha = 0.14f),
                         strokeCap = StrokeCap.Round
                     )
+                }
+            }
+        }
+
+        // REAL DEVICE ALBUMS / FOLDERS CAROUSEL (Camera, Telegram, WhatsApp, Screenshots...)
+        if (state.deviceAlbums.isNotEmpty()) {
+            item(span = { GridItemSpan(2) }) {
+                Column(modifier = Modifier.padding(top = 6.dp)) {
+                    Text(
+                        text = "Альбомы и папки",
+                        color = AppleInkPrimary,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = (-0.4).sp
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        contentPadding = PaddingValues(end = 8.dp)
+                    ) {
+                        items(state.deviceAlbums, key = { it.name }) { album ->
+                            Column(
+                                modifier = Modifier
+                                    .width(126.dp)
+                                    .clickable { onOpenAlbum(album.name) }
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(126.dp)
+                                        .shadow(6.dp, RoundedCornerShape(20.dp), ambientColor = Color.Black.copy(alpha = 0.06f))
+                                        .clip(RoundedCornerShape(20.dp))
+                                        .background(Color.White)
+                                ) {
+                                    AsyncImage(
+                                        model = ImageRequest.Builder(context)
+                                            .data(album.coverUri)
+                                            .size(280)
+                                            .precision(Precision.INEXACT)
+                                            .crossfade(false)
+                                            .build(),
+                                        contentDescription = album.name,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    text = album.name,
+                                    color = AppleInkPrimary,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "${album.count} · ${formatFileSize(album.sizeBytes)}",
+                                    color = AppleInkSecondary,
+                                    fontSize = 11.sp,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -244,7 +307,7 @@ fun SmartSpaceScreen(
 
         item(span = { GridItemSpan(2) }) {
             Text(
-                text = "Категории AI",
+                text = "Умные категории AI",
                 color = AppleInkPrimary,
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
@@ -253,7 +316,6 @@ fun SmartSpaceScreen(
             )
         }
 
-        // Full-bleed photographic Apple Photos Category Cards
         items(smartCategories, key = { it.id }) { category ->
             val count = state.categoryCounts[category] ?: 0
             val bytes = state.categorySizes[category] ?: 0L
@@ -262,7 +324,7 @@ fun SmartSpaceScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(192.dp)
+                    .height(188.dp)
                     .shadow(10.dp, RoundedCornerShape(24.dp), ambientColor = Color.Black.copy(alpha = 0.08f))
                     .clip(RoundedCornerShape(24.dp))
                     .background(Color.White)
@@ -272,7 +334,8 @@ fun SmartSpaceScreen(
                     AsyncImage(
                         model = ImageRequest.Builder(context)
                             .data(cover.uri)
-                            .size(440)
+                            .size(400)
+                            .precision(Precision.INEXACT)
                             .crossfade(false)
                             .build(),
                         contentDescription = category.title,
@@ -287,7 +350,7 @@ fun SmartSpaceScreen(
                                 Brush.verticalGradient(
                                     colors = listOf(
                                         Color.Transparent,
-                                        Color.Black.copy(alpha = 0.18f),
+                                        Color.Black.copy(alpha = 0.16f),
                                         Color.Black.copy(alpha = 0.72f)
                                     )
                                 )
@@ -295,14 +358,13 @@ fun SmartSpaceScreen(
                     )
                 }
 
-                // White frosted icon badge
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .padding(12.dp)
                         .size(34.dp)
                         .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.88f))
+                        .background(Color.White.copy(alpha = 0.90f))
                         .border(0.6.dp, Color.White, CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
@@ -320,7 +382,7 @@ fun SmartSpaceScreen(
                         .padding(14.dp)
                 ) {
                     val titleColor = if (cover != null) Color.White else AppleInkPrimary
-                    val subColor = if (cover != null) Color.White.copy(alpha = 0.82f) else AppleInkSecondary
+                    val subColor = if (cover != null) Color.White.copy(alpha = 0.85f) else AppleInkSecondary
                     Text(
                         text = category.title,
                         color = titleColor,

@@ -12,7 +12,7 @@ data class CachedAnalysis(
 )
 
 class SpacePreferences(context: Context) {
-    private val prefs = context.getSharedPreferences("space_gallery_v4_prefs", Context.MODE_PRIVATE)
+    private val prefs = context.getSharedPreferences("space_gallery_v6_prefs", Context.MODE_PRIVATE)
     private val cachePrefs = context.getSharedPreferences("space_analysis_cache", Context.MODE_PRIVATE)
 
     fun loadFavorites(): Set<Long> {
@@ -45,7 +45,7 @@ class SpacePreferences(context: Context) {
             refractionDp = prefs.getFloat("glass_refraction_dp", preset.refractionDp),
             chromaticDp = prefs.getFloat("glass_chromatic_dp", preset.chromaticDp),
             blurDp = prefs.getFloat("glass_blur_dp", preset.blurDp),
-            whiteFrostAlpha = prefs.getFloat("glass_white_frost", preset.whiteFrostAlpha),
+            centerFrostAlpha = prefs.getFloat("glass_center_frost", preset.centerFrostAlpha),
             specularStrength = prefs.getFloat("glass_spec", preset.specularStrength),
             magnification = prefs.getFloat("glass_mag", preset.magnification),
             bevelWidthDp = prefs.getFloat("glass_bevel_dp", preset.bevelWidthDp),
@@ -54,6 +54,7 @@ class SpacePreferences(context: Context) {
             gridSpacing = spacing,
             showDateHeaders = prefs.getBoolean("show_date_headers", true),
             showGridBadges = prefs.getBoolean("show_grid_badges", true),
+            showQuickFilterBar = prefs.getBoolean("show_quick_filter_bar", true),
             dockHeightDp = prefs.getFloat("dock_height_dp", 62f),
             dockCornerDp = prefs.getFloat("dock_corner_dp", 31f)
         )
@@ -65,7 +66,7 @@ class SpacePreferences(context: Context) {
             .putFloat("glass_refraction_dp", config.refractionDp)
             .putFloat("glass_chromatic_dp", config.chromaticDp)
             .putFloat("glass_blur_dp", config.blurDp)
-            .putFloat("glass_white_frost", config.whiteFrostAlpha)
+            .putFloat("glass_center_frost", config.centerFrostAlpha)
             .putFloat("glass_spec", config.specularStrength)
             .putFloat("glass_mag", config.magnification)
             .putFloat("glass_bevel_dp", config.bevelWidthDp)
@@ -74,6 +75,7 @@ class SpacePreferences(context: Context) {
             .putString("grid_spacing", config.gridSpacing.name)
             .putBoolean("show_date_headers", config.showDateHeaders)
             .putBoolean("show_grid_badges", config.showGridBadges)
+            .putBoolean("show_quick_filter_bar", config.showQuickFilterBar)
             .putFloat("dock_height_dp", config.dockHeightDp)
             .putFloat("dock_corner_dp", config.dockCornerDp)
             .apply()

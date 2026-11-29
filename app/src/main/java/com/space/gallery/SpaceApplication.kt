@@ -14,14 +14,14 @@ class SpaceApplication : Application(), ImageLoaderFactory {
             .allowRgb565(true)
             .memoryCache {
                 MemoryCache.Builder(this)
-                    .maxSizePercent(0.28)
+                    .maxSizePercent(0.30)
                     .strongReferencesEnabled(true)
                     .build()
             }
             .diskCache {
                 DiskCache.Builder()
                     .directory(cacheDir.resolve("space_thumb_cache"))
-                    .maxSizeBytes(180L * 1024L * 1024L)
+                    .maxSizeBytes(220L * 1024L * 1024L)
                     .build()
             }
             .respectCacheHeaders(false)

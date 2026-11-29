@@ -2,13 +2,16 @@ package com.space.gallery
 
 import android.Manifest
 import android.app.Activity
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color as AndroidColor
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -92,6 +95,7 @@ import com.space.gallery.ui.glass.AppleLiquidBottomDock
 import com.space.gallery.ui.glass.GlassMenuItem
 import com.space.gallery.ui.glass.LiquidGlassDropdown
 import com.space.gallery.ui.glass.LiquidGlassSurface
+import com.space.gallery.ui.glass.MultiSelectLiquidBar
 import com.space.gallery.ui.glass.liquidGlassBackdrop
 import com.space.gallery.ui.glass.rememberLiquidGlassBackdropState
 import com.space.gallery.ui.screens.DuplicatesScreen
@@ -138,6 +142,16 @@ private fun SpaceGalleryApp(vm: SpaceViewModel = viewModel()) {
     var menuExpanded by remember { mutableStateOf(false) }
     var glassSettingsOpen by remember { mutableStateOf(false) }
     var pendingDeleteIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
+
+    val selectionActive = state.selectedGridPhotoIds.isNotEmpty()
+
+    BackHandler(enabled = selectionActive || state.isSearchActive || state.selectedAlbum != null || state.selectedCategory != SmartCategory.ALL) {
+        when {
+            selectionActive -> vm.clearGridSelection()
+            state.isSearchActive -> vm.setSearchActive(false)
+            state.selectedAlbum != null || state.selectedCategory != SmartCategory.ALL -> vm.clearLibraryFilter()
+        }
+    }
 
     val requiredPermissions = remember {
         when {
@@ -199,6 +213,25 @@ private fun SpaceGalleryApp(vm: SpaceViewModel = viewModel()) {
         }
     }
 
+    fun shareMultiplePhotos(photos: List<PhotoItem>) {
+        if (photos.isEmpty()) return
+        val uris = ArrayList<Uri>(photos.map { it.uri })
+        val intent = if (uris.size == 1) {
+            Intent(Intent.ACTION_SEND).apply {
+                type = "image/*"
+                putExtra(Intent.EXTRA_STREAM, uris[0])
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+        } else {
+            Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+                type = "image/*"
+                putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+        }
+        context.startActivity(Intent.createChooser(intent, "Поделиться фото"))
+    }
+
     LaunchedEffect(hasPermission) {
         if (hasPermission) vm.loadGallery()
     }
@@ -214,7 +247,7 @@ private fun SpaceGalleryApp(vm: SpaceViewModel = viewModel()) {
 
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val topFeedPadding = statusTop + 66.dp
+    val topFeedPadding = statusTop + 68.dp
     val bottomFeedPadding = navBottom + state.glassConfig.dockHeightDp.dp + 38.dp
 
     val menuItems = remember(state.sortOrder, state.selectedCategory, state.gridColumns, state.glassConfig.preset) {
@@ -241,7 +274,7 @@ private fun SpaceGalleryApp(vm: SpaceViewModel = viewModel()) {
                 GlassMenuItem(
                     id = "grid_cycle",
                     title = "Сетка: ${state.gridColumns} в ряд",
-                    subtitle = "Нажми, чтобы переключить",
+                    subtitle = "Или сведи/разведи 2 пальца",
                     icon = Icons.Rounded.GridView
                 )
             )
@@ -249,7 +282,7 @@ private fun SpaceGalleryApp(vm: SpaceViewModel = viewModel()) {
             add(
                 GlassMenuItem(
                     id = "glass_optics",
-                    title = "Настройки Space",
+                    title = "Студия Space & Glass",
                     subtitle = state.glassConfig.preset.label,
                     icon = Icons.Rounded.Tune
                 )
@@ -257,8 +290,11 @@ private fun SpaceGalleryApp(vm: SpaceViewModel = viewModel()) {
         }
     }
 
+    val activeFilterTitle = state.selectedAlbum
+        ?: if (state.selectedCategory != SmartCategory.ALL) state.selectedCategory.title else null
+
     val screenTitle = when (state.selectedTab) {
-        SpaceTab.LIBRARY -> if (state.selectedCategory == SmartCategory.ALL) "Space" else state.selectedCategory.title
+        SpaceTab.LIBRARY -> activeFilterTitle ?: "Space"
         SpaceTab.COLLECTIONS -> "Коллекции"
         SpaceTab.DUPLICATES -> "Дубликаты"
         SpaceTab.FAVORITES -> "Избранное"
@@ -277,7 +313,7 @@ private fun SpaceGalleryApp(vm: SpaceViewModel = viewModel()) {
             .background(Color.White)
     ) {
         // =====================================================================
-        // LAYER 1: FULL-BLEED WHITE GALLERY WITH REAL-TIME AGSL LIQUID GLASS
+        // LAYER 1: FULL-BLEED WHITE GALLERY WITH ZERO-RECOMPOSITION AGSL GLASS
         // =====================================================================
         Box(
             modifier = Modifier
@@ -301,11 +337,19 @@ private fun SpaceGalleryApp(vm: SpaceViewModel = viewModel()) {
                             sortOrder = state.sortOrder,
                             gridColumns = state.gridColumns,
                             config = state.glassConfig,
+                            selectedCategory = state.selectedCategory,
+                            selectedAlbum = state.selectedAlbum,
+                            categoryCounts = state.categoryCounts,
+                            showQuickFilters = true,
+                            selectedPhotoIds = state.selectedGridPhotoIds,
                             topPadding = topFeedPadding,
                             bottomPadding = bottomFeedPadding,
                             emptyTitle = "Фото не найдены",
                             emptySubtitle = "Сбрось фильтр или попробуй другой запрос",
-                            onPhotoClick = { idx -> vm.openViewer(state.filteredPhotos, idx) }
+                            onSelectCategory = { vm.selectCategory(it) },
+                            onGridColumnsChange = { vm.setGridColumns(it) },
+                            onPhotoClick = { idx -> vm.openViewer(state.filteredPhotos, idx) },
+                            onPhotoLongClick = { id -> vm.toggleGridSelection(id) }
                         )
 
                         SpaceTab.COLLECTIONS -> SmartSpaceScreen(
@@ -313,6 +357,7 @@ private fun SpaceGalleryApp(vm: SpaceViewModel = viewModel()) {
                             topPadding = topFeedPadding,
                             bottomPadding = bottomFeedPadding,
                             onOpenCategory = { vm.selectCategory(it, switchToLibrary = true) },
+                            onOpenAlbum = { vm.openAlbum(it) },
                             onOpenDuplicates = { vm.selectTab(SpaceTab.DUPLICATES) },
                             onRescan = { vm.loadGallery(forceRescan = true) }
                         )
@@ -333,27 +378,35 @@ private fun SpaceGalleryApp(vm: SpaceViewModel = viewModel()) {
                             sortOrder = SortOrder.DATE_DESC,
                             gridColumns = state.gridColumns,
                             config = state.glassConfig,
+                            selectedCategory = SmartCategory.ALL,
+                            selectedAlbum = null,
+                            categoryCounts = emptyMap(),
+                            showQuickFilters = false,
+                            selectedPhotoIds = state.selectedGridPhotoIds,
                             topPadding = topFeedPadding,
                             bottomPadding = bottomFeedPadding,
                             emptyTitle = "Избранное пусто",
-                            emptySubtitle = "Нажми на сердце в любом фото, чтобы сохранить его здесь",
-                            onPhotoClick = { idx -> vm.openViewer(state.favoritePhotos, idx) }
+                            emptySubtitle = "Нажми на сердце в любом фото или выбери несколько долгим тапом",
+                            onSelectCategory = {},
+                            onGridColumnsChange = { vm.setGridColumns(it) },
+                            onPhotoClick = { idx -> vm.openViewer(state.favoritePhotos, idx) },
+                            onPhotoLongClick = { id -> vm.toggleGridSelection(id) }
                         )
                     }
                 }
             }
 
-            // Soft white top fade so editorial dark title stays crisp over scrolling photos
+            // Crisp soft white top scrim so dark Apple title is ALWAYS 100% readable
             Box(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
-                    .height(statusTop + 82.dp)
+                    .height(statusTop + 86.dp)
                     .background(
                         Brush.verticalGradient(
                             colors = listOf(
-                                Color.White.copy(alpha = 0.88f),
-                                Color.White.copy(alpha = 0.45f),
+                                Color.White.copy(alpha = 0.94f),
+                                Color.White.copy(alpha = 0.68f),
                                 Color.Transparent
                             )
                         )
@@ -373,7 +426,7 @@ private fun SpaceGalleryApp(vm: SpaceViewModel = viewModel()) {
         }
 
         // =====================================================================
-        // LAYER 2: APPLE WHITE TOP HEADER + FLOATING GLASS CONTROLS
+        // LAYER 2: CRISP APPLE TOP HEADER + FLOATING LIQUID GLASS PILLS
         // =====================================================================
         Column(
             modifier = Modifier
@@ -386,11 +439,11 @@ private fun SpaceGalleryApp(vm: SpaceViewModel = viewModel()) {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if (state.selectedTab == SpaceTab.LIBRARY && state.selectedCategory != SmartCategory.ALL) {
+                if (state.selectedTab == SpaceTab.LIBRARY && activeFilterTitle != null) {
                     LiquidGlassSurface(
                         modifier = Modifier
                             .height(44.dp)
-                            .clickable { vm.selectCategory(SmartCategory.ALL) },
+                            .clickable { vm.clearLibraryFilter() },
                         cornerRadius = 22.dp,
                         config = state.glassConfig,
                         slot = backdropState.slot4TopLeft
@@ -407,7 +460,7 @@ private fun SpaceGalleryApp(vm: SpaceViewModel = viewModel()) {
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                text = state.selectedCategory.title,
+                                text = activeFilterTitle,
                                 color = AppleInkPrimary,
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.SemiBold
@@ -439,7 +492,6 @@ private fun SpaceGalleryApp(vm: SpaceViewModel = viewModel()) {
                     }
                 }
 
-                // Top-Right White Liquid Glass Action Pill
                 LiquidGlassSurface(
                     modifier = Modifier.height(44.dp),
                     cornerRadius = 22.dp,
@@ -518,9 +570,9 @@ private fun SpaceGalleryApp(vm: SpaceViewModel = viewModel()) {
         }
 
         // =====================================================================
-        // LAYER 3: RIGHT-EDGE WHITE LIQUID GLASS DATE SCRUBBER
+        // LAYER 3: RIGHT-EDGE LIQUID GLASS DATE SCRUBBER
         // =====================================================================
-        if (state.selectedTab == SpaceTab.LIBRARY && !menuExpanded && !state.isSearchActive) {
+        if (state.selectedTab == SpaceTab.LIBRARY && !menuExpanded && !state.isSearchActive && !selectionActive) {
             LiquidGlassFastScroller(
                 photos = state.filteredPhotos,
                 gridState = libraryGridState,
@@ -533,10 +585,10 @@ private fun SpaceGalleryApp(vm: SpaceViewModel = viewModel()) {
         }
 
         // =====================================================================
-        // LAYER 4: ICON-ONLY FLOATING LIQUID GLASS TAB BAR + SEARCH ORB
+        // LAYER 4: ICON-ONLY LIQUID GLASS DOCK / MULTI-SELECT BAR / SEARCH BAR
         // =====================================================================
         AnimatedVisibility(
-            visible = !state.isSearchActive,
+            visible = !state.isSearchActive && !selectionActive,
             enter = fadeIn() + slideInVertically { it / 2 },
             exit = fadeOut() + slideOutVertically { it / 2 },
             modifier = Modifier
@@ -562,7 +614,30 @@ private fun SpaceGalleryApp(vm: SpaceViewModel = viewModel()) {
         }
 
         AnimatedVisibility(
-            visible = state.isSearchActive,
+            visible = selectionActive,
+            enter = fadeIn() + slideInVertically { it / 2 },
+            exit = fadeOut() + slideOutVertically { it / 2 },
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(start = 18.dp, end = 18.dp, bottom = navBottom + 14.dp)
+        ) {
+            val selectedItems = state.allPhotos.filter { it.id in state.selectedGridPhotoIds }
+            MultiSelectLiquidBar(
+                selectedCount = state.selectedGridPhotoIds.size,
+                onCancel = { vm.clearGridSelection() },
+                onFavoriteAll = { vm.favoriteSelectedGridPhotos() },
+                onShareAll = {
+                    shareMultiplePhotos(selectedItems)
+                    vm.clearGridSelection()
+                },
+                onDeleteAll = { requestTrashPhotos(selectedItems) },
+                backdropState = backdropState,
+                config = state.glassConfig
+            )
+        }
+
+        AnimatedVisibility(
+            visible = state.isSearchActive && !selectionActive,
             enter = fadeIn() + slideInVertically { it / 2 },
             exit = fadeOut() + slideOutVertically { it / 2 },
             modifier = Modifier
@@ -593,7 +668,7 @@ private fun SpaceGalleryApp(vm: SpaceViewModel = viewModel()) {
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier
                                 .clip(CircleShape)
-                                .background(if (active) accent else Color.White.copy(alpha = 0.92f))
+                                .background(if (active) accent else Color.White.copy(alpha = 0.94f))
                                 .border(0.7.dp, Color.Black.copy(alpha = 0.08f), CircleShape)
                                 .clickable {
                                     val next = if (active) SmartCategory.ALL else cat
@@ -681,7 +756,7 @@ private fun SpaceGalleryApp(vm: SpaceViewModel = viewModel()) {
         )
 
         // =====================================================================
-        // LAYER 6: FULLSCREEN PHOTO VIEWER
+        // LAYER 6: FULLSCREEN PHOTO VIEWER WITH FILMSTRIP & SWIPE-TO-DISMISS
         // =====================================================================
         val viewerIndex = state.viewerInitialIndex
         if (viewerIndex != null && state.viewerPhotos.isNotEmpty()) {
@@ -746,7 +821,7 @@ private fun PermissionGateScreen(onGrantClick: () -> Unit) {
                 )
                 Spacer(modifier = Modifier.height(10.dp))
                 Text(
-                    text = "Умная галерея в светлом стиле Apple Liquid Glass с офлайн AI-сортировкой и поиском дубликатов.",
+                    text = "Быстрая светлая галерея с настоящим Apple Liquid Glass, альбомами, офлайн AI и очисткой дубликатов.",
                     color = AppleInkSecondary,
                     fontSize = 14.sp,
                     lineHeight = 20.sp

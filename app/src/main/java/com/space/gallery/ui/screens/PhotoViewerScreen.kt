@@ -14,6 +14,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.layout.Arrangement
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -31,6 +33,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
@@ -54,6 +59,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -73,6 +79,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import coil.size.Precision
 import com.space.gallery.data.GlassConfig
 import com.space.gallery.data.PhotoItem
 import com.space.gallery.data.PhotoMetadata
@@ -81,6 +88,7 @@ import com.space.gallery.ui.glass.AppleInkSecondary
 import com.space.gallery.ui.glass.LiquidGlassSurface
 import com.space.gallery.ui.glass.liquidGlassBackdrop
 import com.space.gallery.ui.glass.rememberLiquidGlassBackdropState
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -101,15 +109,20 @@ fun PhotoViewerScreen(
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
     val viewerBackdrop = rememberLiquidGlassBackdropState()
     val accent = glassConfig.accentTheme.color
 
     var hudVisible by remember { mutableStateOf(true) }
     var showMetadataSheet by remember { mutableStateOf(false) }
+    var dismissOffsetY by remember { mutableFloatStateOf(0f) }
 
     val pagerState = rememberPagerState(
         initialPage = initialIndex.coerceIn(0, (photos.size - 1).coerceAtLeast(0)),
         pageCount = { photos.size }
+    )
+    val filmstripState = rememberLazyListState(
+        initialFirstVisibleItemIndex = (initialIndex - 3).coerceAtLeast(0)
     )
     val currentPhoto = photos.getOrNull(pagerState.currentPage)
     val shortDateFmt = remember { SimpleDateFormat("d MMM, HH:mm", Locale("ru")) }
@@ -119,6 +132,7 @@ fun PhotoViewerScreen(
         if (showMetadataSheet && currentPhoto != null) {
             onRequestMetadata(currentPhoto)
         }
+        filmstripState.animateScrollToItem((pagerState.currentPage - 3).coerceAtLeast(0))
     }
 
     BackHandler {
@@ -130,12 +144,14 @@ fun PhotoViewerScreen(
         }
     }
 
+    val bgAlpha = (1f - (dismissOffsetY / 420f)).coerceIn(0.35f, 1f)
+
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.White)
+            .background(Color.White.copy(alpha = bgAlpha))
     ) {
-        // PHOTO BACKDROP LAYER WITH LIVE AGSL WHITE LIQUID GLASS REFRACTION
+        // PHOTO BACKDROP LAYER WITH LIVE AGSL LIQUID GLASS REFRACTION
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -172,7 +188,27 @@ fun PhotoViewerScreen(
                             )
                         }
                         .then(
-                            if (scale > 1.01f) Modifier.transformable(transformState) else Modifier
+                            if (scale > 1.01f) {
+                                Modifier.transformable(transformState)
+                            } else {
+                                Modifier.pointerInput(Unit) {
+                                    detectVerticalDragGestures(
+                                        onDragEnd = {
+                                            if (dismissOffsetY > 180f) {
+                                                onClose()
+                                            } else if (dismissOffsetY < -140f && currentPhoto != null) {
+                                                showMetadataSheet = true
+                                                onRequestMetadata(currentPhoto)
+                                            }
+                                            dismissOffsetY = 0f
+                                        },
+                                        onDragCancel = { dismissOffsetY = 0f },
+                                        onVerticalDrag = { _, dragAmount ->
+                                            dismissOffsetY = (dismissOffsetY + dragAmount).coerceIn(-220f, 380f)
+                                        }
+                                    )
+                                }
+                            }
                         ),
                     contentAlignment = Alignment.Center
                 ) {
@@ -186,17 +222,20 @@ fun PhotoViewerScreen(
                         modifier = Modifier
                             .fillMaxSize()
                             .graphicsLayer {
-                                scaleX = scale
-                                scaleY = scale
+                                val swipeScale = if (dismissOffsetY > 0f) {
+                                    (1f - dismissOffsetY / 1100f).coerceIn(0.76f, 1f)
+                                } else 1f
+                                scaleX = scale * swipeScale
+                                scaleY = scale * swipeScale
                                 translationX = offset.x
-                                translationY = offset.y
+                                translationY = offset.y + if (dismissOffsetY > 0f) dismissOffsetY else 0f
                             }
                     )
                 }
             }
         }
 
-        // TOP FLOATING APPLE WHITE LIQUID GLASS ORBS
+        // TOP FLOATING APPLE LIQUID GLASS ORBS
         AnimatedVisibility(
             visible = hudVisible && currentPhoto != null && !showMetadataSheet,
             enter = fadeIn() + slideInVertically { -it / 2 },
@@ -282,7 +321,7 @@ fun PhotoViewerScreen(
             }
         }
 
-        // BOTTOM FLOATING APPLE WHITE LIQUID GLASS ACTION DOCK
+        // BOTTOM APPLE FILMSTRIP SCRUBBER + LIQUID GLASS ACTION DOCK
         AnimatedVisibility(
             visible = hudVisible && currentPhoto != null && !showMetadataSheet,
             enter = fadeIn() + slideInVertically { it / 2 },
@@ -290,68 +329,115 @@ fun PhotoViewerScreen(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                .padding(horizontal = 46.dp, vertical = 20.dp)
+                .padding(bottom = 16.dp)
         ) {
             if (currentPhoto != null) {
                 val heartScale by animateFloatAsState(
-                    targetValue = if (currentPhoto.isFavorite) 1.20f else 1.0f,
+                    targetValue = if (currentPhoto.isFavorite) 1.22f else 1.0f,
                     animationSpec = spring(dampingRatio = 0.42f, stiffness = Spring.StiffnessMedium),
                     label = "heartPop"
                 )
 
-                LiquidGlassSurface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(58.dp),
-                    cornerRadius = 29.dp,
-                    config = glassConfig,
-                    slot = viewerBackdrop.slot0TabBar
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 12.dp),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        ViewerOrbIcon(
-                            icon = Icons.Rounded.IosShare,
-                            contentDescription = "Поделиться",
-                            tint = accent,
-                            onClick = {
-                                val sendIntent = Intent(Intent.ACTION_SEND).apply {
-                                    type = currentPhoto.mimeType
-                                    putExtra(Intent.EXTRA_STREAM, currentPhoto.uri)
-                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    // Mini Apple Photos Filmstrip for instant gliding across photos
+                    if (photos.size > 1) {
+                        LazyRow(
+                            state = filmstripState,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(42.dp),
+                            contentPadding = PaddingValues(horizontal = 24.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            itemsIndexed(photos, key = { _, p -> p.id }) { idx, p ->
+                                val active = idx == pagerState.currentPage
+                                Box(
+                                    modifier = Modifier
+                                        .size(width = if (active) 38.dp else 26.dp, height = if (active) 40.dp else 32.dp)
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .then(
+                                            if (active) Modifier.border(2.dp, accent, RoundedCornerShape(6.dp))
+                                            else Modifier
+                                        )
+                                        .clickable {
+                                            scope.launch { pagerState.scrollToPage(idx) }
+                                        }
+                                ) {
+                                    AsyncImage(
+                                        model = ImageRequest.Builder(context)
+                                            .data(p.uri)
+                                            .size(96)
+                                            .precision(Precision.INEXACT)
+                                            .crossfade(false)
+                                            .build(),
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
                                 }
-                                context.startActivity(Intent.createChooser(sendIntent, "Поделиться"))
                             }
-                        )
-                        ViewerOrbIcon(
-                            icon = if (currentPhoto.isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                            contentDescription = "Избранное",
-                            tint = if (currentPhoto.isFavorite) Color(0xFFFF2D55) else AppleInkPrimary,
-                            scale = heartScale,
-                            onClick = {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                onToggleFavorite(currentPhoto.id)
-                            }
-                        )
-                        ViewerOrbIcon(
-                            icon = Icons.Rounded.Info,
-                            contentDescription = "Метаданные",
-                            tint = AppleInkPrimary,
-                            onClick = {
-                                showMetadataSheet = true
-                                onRequestMetadata(currentPhoto)
-                            }
-                        )
-                        ViewerOrbIcon(
-                            icon = Icons.Rounded.DeleteOutline,
-                            contentDescription = "В корзину",
-                            tint = Color(0xFFFF3B30),
-                            onClick = { onDeletePhoto(currentPhoto) }
-                        )
+                        }
+                    }
+
+                    LiquidGlassSurface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 46.dp)
+                            .height(58.dp),
+                        cornerRadius = 29.dp,
+                        config = glassConfig,
+                        slot = viewerBackdrop.slot0TabBar
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceEvenly,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            ViewerOrbIcon(
+                                icon = Icons.Rounded.IosShare,
+                                contentDescription = "Поделиться",
+                                tint = accent,
+                                onClick = {
+                                    val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                        type = currentPhoto.mimeType
+                                        putExtra(Intent.EXTRA_STREAM, currentPhoto.uri)
+                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    }
+                                    context.startActivity(Intent.createChooser(sendIntent, "Поделиться"))
+                                }
+                            )
+                            ViewerOrbIcon(
+                                icon = if (currentPhoto.isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                                contentDescription = "Избранное",
+                                tint = if (currentPhoto.isFavorite) Color(0xFFFF2D55) else AppleInkPrimary,
+                                scale = heartScale,
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    onToggleFavorite(currentPhoto.id)
+                                }
+                            )
+                            ViewerOrbIcon(
+                                icon = Icons.Rounded.Info,
+                                contentDescription = "Метаданные",
+                                tint = AppleInkPrimary,
+                                onClick = {
+                                    showMetadataSheet = true
+                                    onRequestMetadata(currentPhoto)
+                                }
+                            )
+                            ViewerOrbIcon(
+                                icon = Icons.Rounded.DeleteOutline,
+                                contentDescription = "В корзину",
+                                tint = Color(0xFFFF3B30),
+                                onClick = { onDeletePhoto(currentPhoto) }
+                            )
+                        }
                     }
                 }
             }

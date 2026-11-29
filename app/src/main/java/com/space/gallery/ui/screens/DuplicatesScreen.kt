@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import coil.size.Precision
 import com.space.gallery.SpaceUiState
 import com.space.gallery.data.PhotoItem
 import com.space.gallery.data.formatFileSize
@@ -252,7 +253,8 @@ fun DuplicatesScreen(
                                 AsyncImage(
                                     model = ImageRequest.Builder(context)
                                         .data(photo.uri)
-                                        .size(320)
+                                        .size(300)
+                                        .precision(Precision.INEXACT)
                                         .crossfade(false)
                                         .build(),
                                     contentDescription = photo.displayName,
@@ -292,7 +294,7 @@ fun DuplicatesScreen(
                                         .align(Alignment.TopEnd)
                                         .padding(7.dp)
                                         .clip(CircleShape)
-                                        .background(Color.White.copy(alpha = 0.85f))
+                                        .background(Color.White.copy(alpha = 0.88f))
                                         .clickable { onToggleSelect(photo.id) }
                                         .padding(3.dp)
                                 ) {

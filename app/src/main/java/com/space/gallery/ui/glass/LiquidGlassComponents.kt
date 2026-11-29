@@ -36,8 +36,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesomeMosaic
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FilterNone
+import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
@@ -82,11 +85,6 @@ import kotlin.math.sign
 val AppleInkPrimary = Color(0xFF111318)
 val AppleInkSecondary = Color(0xFF5A606E)
 
-/**
- * Pure Apple White Liquid Glass Surface.
- * When backed by the AGSL GPU shader (`slot != null`), stays 100% transparent so the GPU
- * renders real crystal refraction, chromatic dispersion, and specular highlights unobstructed.
- */
 @Composable
 fun LiquidGlassSurface(
     modifier: Modifier = Modifier,
@@ -126,8 +124,8 @@ fun LiquidGlassSurface(
             .background(
                 Brush.verticalGradient(
                     colors = listOf(
-                        Color.White.copy(alpha = 0.94f),
-                        Color(0xFFF6F8FC).copy(alpha = 0.88f)
+                        Color.White.copy(alpha = 0.95f),
+                        Color(0xFFF5F7FC).copy(alpha = 0.90f)
                     )
                 )
             )
@@ -136,8 +134,8 @@ fun LiquidGlassSurface(
                 brush = Brush.linearGradient(
                     colors = listOf(
                         Color.White,
-                        Color.Black.copy(alpha = 0.06f),
-                        Color.White.copy(alpha = 0.9f)
+                        Color.Black.copy(alpha = 0.07f),
+                        Color.White.copy(alpha = 0.92f)
                     )
                 ),
                 shape = shape
@@ -154,8 +152,7 @@ fun LiquidGlassSurface(
 
 /**
  * Pure Icon-Only Apple iOS 26 / iOS 27 Floating Liquid Glass Bottom Dock:
- * - Left: Sleek crystal pill with 4 crisp vector icons ONLY (no text labels!) + draggable magnifying lens.
- * - Right: Detached circular Search Orb.
+ * Zero labels, bold crisp icons, draggable magnifying crystal lens, detached Search Orb.
  */
 @Composable
 fun AppleLiquidBottomDock(
@@ -195,14 +192,14 @@ fun AppleLiquidBottomDock(
     )
 
     val lensScaleX by animateFloatAsState(
-        targetValue = if (isDragging) 1.22f else 1.0f,
-        animationSpec = spring(dampingRatio = 0.50f, stiffness = Spring.StiffnessMedium),
+        targetValue = if (isDragging) 1.24f else 1.0f,
+        animationSpec = spring(dampingRatio = 0.48f, stiffness = Spring.StiffnessMedium),
         label = "lensScaleX"
     )
 
     val lensScaleY by animateFloatAsState(
-        targetValue = if (isDragging) 1.16f else 1.0f,
-        animationSpec = spring(dampingRatio = 0.50f, stiffness = Spring.StiffnessMedium),
+        targetValue = if (isDragging) 1.18f else 1.0f,
+        animationSpec = spring(dampingRatio = 0.48f, stiffness = Spring.StiffnessMedium),
         label = "lensScaleY"
     )
 
@@ -212,7 +209,6 @@ fun AppleLiquidBottomDock(
         label = "lensDragBoost"
     )
 
-    // Sync exact Draggable Liquid Lens coordinates directly to AGSL GPU slot1Lens
     LaunchedEffect(animatedIndex, barRectInRoot, lensScaleX, lensScaleY, dragBoostAnim) {
         backdropState.lensDragBoost = dragBoostAnim
         backdropState.touchPower = dragBoostAnim
@@ -247,7 +243,6 @@ fun AppleLiquidBottomDock(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // LEFT: Icon-Only Floating Liquid Glass Capsule
         LiquidGlassSurface(
             modifier = Modifier
                 .weight(1f)
@@ -312,7 +307,6 @@ fun AppleLiquidBottomDock(
         ) {
             val liveAgsl = config.shaderEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
 
-            // Soft white pill highlight inside lens (works both with AGSL and on Android 10-12)
             if (barWidthPx > 0f) {
                 val padPx = with(density) { 4.dp.toPx() }
                 val slotW = (barWidthPx - padPx * 2f) / tabs.size
@@ -329,8 +323,13 @@ fun AppleLiquidBottomDock(
                         }
                         .clip(CircleShape)
                         .background(
-                            if (liveAgsl) Color.White.copy(alpha = if (isDragging) 0.14f else 0.34f)
-                            else accent.copy(alpha = 0.12f)
+                            if (liveAgsl) Color.White.copy(alpha = if (isDragging) 0.08f else 0.36f)
+                            else accent.copy(alpha = 0.14f)
+                        )
+                        .border(
+                            width = 0.8.dp,
+                            color = Color.White.copy(alpha = if (isDragging) 0.92f else 0.65f),
+                            shape = CircleShape
                         )
                 )
             }
@@ -350,7 +349,7 @@ fun AppleLiquidBottomDock(
                     val iconColor = when {
                         isSelected && tab == SpaceTab.FAVORITES -> Color(0xFFFF2D55)
                         isSelected -> accent
-                        else -> AppleInkPrimary.copy(alpha = 0.72f)
+                        else -> AppleInkPrimary.copy(alpha = 0.78f)
                     }
 
                     Box(
@@ -407,7 +406,7 @@ fun AppleLiquidBottomDock(
             }
         }
 
-        // RIGHT: Detached Circular Liquid Glass Search Orb
+        // Detached Circular Search Orb
         LiquidGlassSurface(
             modifier = Modifier
                 .size(dockHeight)
@@ -434,6 +433,122 @@ fun AppleLiquidBottomDock(
     }
 }
 
+/**
+ * Multi-Select Floating Liquid Glass Action Bar (appears on long-press of any photo!).
+ */
+@Composable
+fun MultiSelectLiquidBar(
+    selectedCount: Int,
+    onCancel: () -> Unit,
+    onFavoriteAll: () -> Unit,
+    onShareAll: () -> Unit,
+    onDeleteAll: () -> Unit,
+    backdropState: LiquidGlassBackdropState,
+    config: GlassConfig,
+    modifier: Modifier = Modifier
+) {
+    val accent = config.accentTheme.color
+
+    DisposableEffect(Unit) {
+        onDispose {
+            backdropState.slot0TabBar.clear()
+            backdropState.slot2SearchOrb.clear()
+        }
+    }
+
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        LiquidGlassSurface(
+            modifier = Modifier
+                .size(58.dp)
+                .clickable { onCancel() },
+            cornerRadius = 29.dp,
+            config = config,
+            slot = backdropState.slot2SearchOrb
+        ) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.Rounded.Close,
+                    contentDescription = "Отмена",
+                    tint = AppleInkPrimary,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+        }
+
+        LiquidGlassSurface(
+            modifier = Modifier
+                .weight(1f)
+                .height(58.dp),
+            cornerRadius = 29.dp,
+            config = config,
+            slot = backdropState.slot0TabBar
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = "Выбрано: $selectedCount",
+                    color = AppleInkPrimary,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .clickable { onShareAll() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.IosShare,
+                            contentDescription = "Поделиться",
+                            tint = accent,
+                            modifier = Modifier.size(21.dp)
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .clickable { onFavoriteAll() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Favorite,
+                            contentDescription = "В избранное",
+                            tint = Color(0xFFFF2D55),
+                            modifier = Modifier.size(21.dp)
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .clickable { onDeleteAll() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.DeleteOutline,
+                            contentDescription = "В корзину",
+                            tint = Color(0xFFFF3B30),
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
 private fun tabIcon(tab: SpaceTab): ImageVector = when (tab) {
     SpaceTab.LIBRARY -> Icons.Rounded.PhotoLibrary
     SpaceTab.COLLECTIONS -> Icons.Rounded.AutoAwesomeMosaic
@@ -450,9 +565,6 @@ data class GlassMenuItem(
     val isSectionDivider: Boolean = false
 )
 
-/**
- * True AGSL-refracted Apple White Liquid Glass Dropdown Menu.
- */
 @Composable
 fun LiquidGlassDropdown(
     expanded: Boolean,
@@ -552,9 +664,6 @@ fun LiquidGlassDropdown(
     }
 }
 
-/**
- * Interactive Apple iOS 26 White Liquid Glass Droplet Slider with rubber-band stretch.
- */
 @Composable
 fun LiquidGlassSlider(
     label: String,
@@ -677,9 +786,7 @@ fun LiquidGlassSlider(
                     .size(width = thumbWidth, height = thumbHeight)
                     .shadow(4.dp, RoundedCornerShape(16.dp))
                     .clip(RoundedCornerShape(16.dp))
-                    .background(
-                        if (dragging) Color.White.copy(alpha = 0.55f) else Color.White
-                    )
+                    .background(if (dragging) Color.White.copy(alpha = 0.55f) else Color.White)
                     .border(
                         width = 1.2.dp,
                         color = if (dragging) accentColor.copy(alpha = 0.6f) else Color.Black.copy(alpha = 0.08f),
@@ -690,9 +797,6 @@ fun LiquidGlassSlider(
     }
 }
 
-/**
- * Interactive Apple iOS 26 White Liquid Glass Toggle Switch.
- */
 @Composable
 fun LiquidGlassToggle(
     checked: Boolean,
@@ -718,9 +822,7 @@ fun LiquidGlassToggle(
         modifier = modifier
             .size(width = 56.dp, height = 30.dp)
             .clip(RoundedCornerShape(15.dp))
-            .background(
-                if (checked) accentColor else Color.Black.copy(alpha = 0.11f)
-            )
+            .background(if (checked) accentColor else Color.Black.copy(alpha = 0.11f))
             .pointerInput(checked) {
                 detectTapGestures(
                     onPress = {
