@@ -63,6 +63,8 @@ import coil.request.ImageRequest
 import com.space.gallery.data.GlassConfig
 import com.space.gallery.data.PhotoItem
 import com.space.gallery.data.SortOrder
+import com.space.gallery.ui.glass.AppleInkPrimary
+import com.space.gallery.ui.glass.AppleInkSecondary
 import com.space.gallery.ui.glass.GlassSlotState
 import com.space.gallery.ui.glass.LiquidGlassSurface
 import kotlinx.coroutines.delay
@@ -99,8 +101,8 @@ private fun formatScrubberLabel(timestampMs: Long): String {
 }
 
 /**
- * Edge-to-edge Apple iOS 26 / iOS 27 Photos Mosaic Grid.
- * Photos scroll seamlessly underneath the floating glass top buttons and bottom Tab Bar + Search Orb.
+ * Pure White Apple iOS 26 / iOS 27 Photos Mosaic Grid.
+ * Optimized with cached Coil ImageRequests, RGB_565 decoding, and configurable tile spacing/radius.
  */
 @Composable
 fun PhotoGridFeed(
@@ -108,6 +110,7 @@ fun PhotoGridFeed(
     gridState: LazyGridState,
     sortOrder: SortOrder,
     gridColumns: Int,
+    config: GlassConfig,
     topPadding: Dp,
     bottomPadding: Dp,
     emptyTitle: String,
@@ -116,7 +119,17 @@ fun PhotoGridFeed(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val groupByDate = sortOrder == SortOrder.DATE_DESC || sortOrder == SortOrder.DATE_ASC
+    val groupByDate = config.showDateHeaders &&
+        (sortOrder == SortOrder.DATE_DESC || sortOrder == SortOrder.DATE_ASC)
+
+    val gap = config.gridSpacing.gapDp.dp
+    val tileCorner = config.gridSpacing.cornerDp.dp
+    val decodePx = when {
+        gridColumns >= 5 -> 220
+        gridColumns == 4 -> 280
+        gridColumns == 3 -> 360
+        else -> 480
+    }
 
     val entries = remember(photos, groupByDate) {
         if (!groupByDate) {
@@ -144,13 +157,13 @@ fun PhotoGridFeed(
         columns = GridCells.Fixed(gridColumns),
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(
-            start = 0.dp,
-            end = 0.dp,
+            start = gap,
+            end = gap,
             top = topPadding,
             bottom = bottomPadding
         ),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp)
+        horizontalArrangement = Arrangement.spacedBy(gap),
+        verticalArrangement = Arrangement.spacedBy(gap)
     ) {
         if (photos.isEmpty()) {
             item(span = { GridItemSpan(gridColumns) }) {
@@ -162,29 +175,29 @@ fun PhotoGridFeed(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(62.dp)
+                            .size(64.dp)
                             .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.08f)),
+                            .background(Color(0xFFF2F2F7)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.PhotoLibrary,
                             contentDescription = null,
-                            tint = Color.White.copy(alpha = 0.52f),
+                            tint = AppleInkSecondary,
                             modifier = Modifier.size(28.dp)
                         )
                     }
                     Spacer(modifier = Modifier.height(16.dp))
                     Text(
                         text = emptyTitle,
-                        color = Color.White,
+                        color = AppleInkPrimary,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = emptySubtitle,
-                        color = Color.White.copy(alpha = 0.50f),
+                        color = AppleInkSecondary,
                         fontSize = 13.sp
                     )
                 }
@@ -203,6 +216,12 @@ fun PhotoGridFeed(
                         is GridEntry.DateHeader -> GridItemSpan(gridColumns)
                         is GridEntry.PhotoTile -> GridItemSpan(1)
                     }
+                },
+                contentType = { entry ->
+                    when (entry) {
+                        is GridEntry.DateHeader -> "header"
+                        is GridEntry.PhotoTile -> "photo"
+                    }
                 }
             ) { entry ->
                 when (entry) {
@@ -216,14 +235,14 @@ fun PhotoGridFeed(
                         ) {
                             Text(
                                 text = entry.label,
-                                color = Color.White,
-                                fontSize = 19.sp,
+                                color = AppleInkPrimary,
+                                fontSize = 20.sp,
                                 fontWeight = FontWeight.Bold,
-                                letterSpacing = (-0.3).sp
+                                letterSpacing = (-0.4).sp
                             )
                             Text(
                                 text = "${entry.count}",
-                                color = Color.White.copy(alpha = 0.44f),
+                                color = AppleInkSecondary,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Medium
                             )
@@ -232,43 +251,48 @@ fun PhotoGridFeed(
 
                     is GridEntry.PhotoTile -> {
                         val photo = entry.photo
+                        val imageRequest = remember(photo.id, decodePx) {
+                            ImageRequest.Builder(context)
+                                .data(photo.uri)
+                                .size(decodePx)
+                                .crossfade(false)
+                                .build()
+                        }
+
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .aspectRatio(1f)
-                                .background(Color(0xFF0E0F14))
+                                .clip(RoundedCornerShape(tileCorner))
+                                .background(Color(0xFFF2F2F7))
                                 .clickable { onPhotoClick(entry.photoIndex) }
                         ) {
                             AsyncImage(
-                                model = ImageRequest.Builder(context)
-                                    .data(photo.uri)
-                                    .size(if (gridColumns >= 5) 240 else 360)
-                                    .crossfade(140)
-                                    .build(),
+                                model = imageRequest,
                                 contentDescription = photo.displayName,
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.fillMaxSize()
                             )
 
-                            if (photo.isFavorite || photo.isScreenshot) {
+                            if (config.showGridBadges && (photo.isFavorite || photo.isScreenshot)) {
                                 Box(
                                     modifier = Modifier
                                         .align(Alignment.BottomCenter)
                                         .fillMaxWidth()
-                                        .height(28.dp)
+                                        .height(26.dp)
                                         .background(
                                             Brush.verticalGradient(
-                                                listOf(Color.Transparent, Color.Black.copy(alpha = 0.52f))
+                                                listOf(Color.Transparent, Color.Black.copy(alpha = 0.44f))
                                             )
                                         )
                                 )
                             }
 
-                            if (photo.isScreenshot) {
+                            if (config.showGridBadges && photo.isScreenshot) {
                                 Icon(
                                     imageVector = Icons.Rounded.Screenshot,
                                     contentDescription = "Скриншот",
-                                    tint = Color(0xFF64D2FF),
+                                    tint = Color.White,
                                     modifier = Modifier
                                         .align(Alignment.BottomStart)
                                         .padding(5.dp)
@@ -276,11 +300,11 @@ fun PhotoGridFeed(
                                 )
                             }
 
-                            if (photo.isFavorite) {
+                            if (config.showGridBadges && photo.isFavorite) {
                                 Icon(
                                     imageVector = Icons.Rounded.Favorite,
                                     contentDescription = "Избранное",
-                                    tint = Color(0xFFFF6482),
+                                    tint = Color(0xFFFF2D55),
                                     modifier = Modifier
                                         .align(Alignment.BottomEnd)
                                         .padding(5.dp)
@@ -296,8 +320,7 @@ fun PhotoGridFeed(
 }
 
 /**
- * Interactive Right-Edge Apple Liquid Glass Scrubber / Date Scroller.
- * Appears while scrolling or dragging and lets you fly through thousands of photos smoothly.
+ * Interactive Right-Edge Apple White Liquid Glass Date Scrubber.
  */
 @Composable
 fun LiquidGlassFastScroller(
@@ -326,7 +349,7 @@ fun LiquidGlassFastScroller(
         if (gridState.isScrollInProgress || isDragging) {
             visible = true
         } else {
-            delay(1300)
+            delay(1200)
             visible = false
         }
     }
@@ -347,7 +370,7 @@ fun LiquidGlassFastScroller(
         modifier = modifier
             .fillMaxHeight()
             .padding(top = topInset, bottom = bottomInset, end = 6.dp)
-            .width(124.dp)
+            .width(126.dp)
             .onSizeChanged { trackHeightPx = it.height.toFloat().coerceAtLeast(1f) },
         contentAlignment = Alignment.TopEnd
     ) {
@@ -356,7 +379,7 @@ fun LiquidGlassFastScroller(
             enter = fadeIn(),
             exit = fadeOut()
         ) {
-            val handleHeightPx = with(density) { 42.dp.toPx() }
+            val handleHeightPx = with(density) { 40.dp.toPx() }
             val usableTrack = (trackHeightPx - handleHeightPx).coerceAtLeast(1f)
             val yOffset = (usableTrack * activeFraction).roundToInt()
 
@@ -392,7 +415,7 @@ fun LiquidGlassFastScroller(
                     ) {
                         Text(
                             text = dateBubbleText,
-                            color = Color.White,
+                            color = AppleInkPrimary,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1
@@ -403,13 +426,13 @@ fun LiquidGlassFastScroller(
                                 modifier = Modifier
                                     .size(width = 10.dp, height = 2.dp)
                                     .clip(CircleShape)
-                                    .background(Color.White.copy(alpha = 0.85f))
+                                    .background(AppleInkPrimary.copy(alpha = 0.75f))
                             )
                             Box(
                                 modifier = Modifier
                                     .size(width = 10.dp, height = 2.dp)
                                     .clip(CircleShape)
-                                    .background(Color.White.copy(alpha = 0.85f))
+                                    .background(AppleInkPrimary.copy(alpha = 0.75f))
                             )
                         }
                     }

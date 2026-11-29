@@ -1,6 +1,7 @@
 package com.space.gallery.data
 
 import android.net.Uri
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 
 enum class SmartCategory(
@@ -9,19 +10,19 @@ enum class SmartCategory(
     val subtitle: String,
     val accentHex: Long
 ) {
-    ALL("all", "Все", "Вся медиатека", 0xFFFFFFFF),
-    SCREENSHOTS("screenshots", "Скриншоты", "Снимки экрана", 0xFF64D2FF),
-    CAMERA("camera", "Камера", "Оригинальные кадры", 0xFFF2F2F7),
-    PEOPLE("people", "Люди", "Портреты и селфи", 0xFFFF6482),
-    DOCUMENTS("documents", "Документы", "Текст и заметки", 0xFFFFD60A),
-    SOCIAL("social", "Соцсети", "Telegram, VK, загрузки", 0xFFBF5AF2),
-    NATURE("nature", "Природа", "Небо, пейзажи, море", 0xFF30D158),
-    PETS("pets", "Животные", "Питомцы", 0xFFFF9F0A),
-    FOOD("food", "Еда", "Блюда и напитки", 0xFFFF6961),
-    CITY("city", "Город", "Улицы и архитектура", 0xFF5AC8FA),
-    TRANSPORT("transport", "Транспорт", "Авто и техника", 0xFF7D7AFF),
-    WALLPAPERS("wallpapers", "Обои", "Высокое разрешение", 0xFFDA8FFF),
-    LARGE("large", "Тяжёлые", "Больше 4 МБ", 0xFFFF453A);
+    ALL("all", "Все", "Вся медиатека", 0xFF007AFF),
+    SCREENSHOTS("screenshots", "Скриншоты", "Снимки экрана", 0xFF007AFF),
+    CAMERA("camera", "Камера", "Оригинальные кадры", 0xFF1C1C1E),
+    PEOPLE("people", "Люди", "Портреты и селфи", 0xFFFF2D55),
+    DOCUMENTS("documents", "Документы", "Текст и заметки", 0xFFFF9500),
+    SOCIAL("social", "Соцсети", "Telegram, VK, загрузки", 0xFFAF52DE),
+    NATURE("nature", "Природа", "Небо, пейзажи, море", 0xFF34C759),
+    PETS("pets", "Животные", "Питомцы", 0xFFFF9500),
+    FOOD("food", "Еда", "Блюда и напитки", 0xFFFF3B30),
+    CITY("city", "Город", "Улицы и архитектура", 0xFF32ADE6),
+    TRANSPORT("transport", "Транспорт", "Авто и техника", 0xFF5856D6),
+    WALLPAPERS("wallpapers", "Обои", "Высокое разрешение", 0xFFBF5AF2),
+    LARGE("large", "Тяжёлые", "Больше 4 МБ", 0xFFFF3B30);
 
     val accentColor: Color get() = Color(accentHex)
 
@@ -46,6 +47,25 @@ enum class SpaceTab(val index: Int, val label: String) {
     FAVORITES(3, "Избранное")
 }
 
+enum class AccentTheme(val label: String, val hex: Long) {
+    APPLE_BLUE("iOS Blue", 0xFF007AFF),
+    CYAN_ICE("Ice Cyan", 0xFF0A84FF),
+    INDIGO("Indigo", 0xFF5856D6),
+    PINK("Rose", 0xFFFF2D55),
+    ORANGE("Sunset", 0xFFFF9500),
+    MINT("Mint", 0xFF00C7BE),
+    GRAPHITE("Graphite", 0xFF1C1C1E);
+
+    val color: Color get() = Color(hex)
+}
+
+enum class GridSpacingPreset(val label: String, val gapDp: Float, val cornerDp: Float) {
+    APPLE_TIGHT("1.5 dp", 1.5f, 0f),
+    SOFT_CARDS("5 dp", 5f, 10f),
+    EDITORIAL("10 dp", 10f, 16f)
+}
+
+@Immutable
 data class PhotoItem(
     val id: Long,
     val uri: Uri,
@@ -70,6 +90,7 @@ data class PhotoItem(
         get() = SmartCategory.SCREENSHOTS in categories
 }
 
+@Immutable
 data class DuplicateGroup(
     val groupId: Int,
     val photos: List<PhotoItem>,
@@ -83,6 +104,7 @@ data class DuplicateGroup(
         get() = redundantPhotos.sumOf { it.sizeBytes }
 }
 
+@Immutable
 data class PhotoMetadata(
     val displayName: String,
     val relativePath: String,
@@ -102,58 +124,71 @@ data class PhotoMetadata(
 )
 
 /**
- * Density-independent optical presets matching Apple iOS 26 (crystal liquid refraction)
- * and iOS 27 (refined frosted refraction). Values are in dp-equivalent optical units.
+ * Apple iOS 26 / iOS 27 White Liquid Glass Presets.
+ * High bevel refraction + bold chromatic dispersion + bright white crystal sheen.
  */
 enum class GlassPreset(
     val label: String,
     val refractionDp: Float,
     val chromaticDp: Float,
     val blurDp: Float,
-    val tintAlpha: Float,
+    val whiteFrostAlpha: Float,
     val specularStrength: Float,
-    val magnification: Float
+    val magnification: Float,
+    val bevelWidthDp: Float
 ) {
-    IOS26_CLEAR(
-        label = "iOS 26 Clear",
+    IOS26_CRYSTAL(
+        label = "iOS 26 Crystal",
+        refractionDp = 36f,
+        chromaticDp = 5.5f,
+        blurDp = 0.8f,
+        whiteFrostAlpha = 0.16f,
+        specularStrength = 1.0f,
+        magnification = 0.11f,
+        bevelWidthDp = 28f
+    ),
+    IOS27_LIQUID(
+        label = "iOS 27 Liquid",
         refractionDp = 28f,
-        chromaticDp = 4.2f,
-        blurDp = 1.4f,
-        tintAlpha = 0.08f,
-        specularStrength = 0.92f,
-        magnification = 0.085f
+        chromaticDp = 4.0f,
+        blurDp = 1.6f,
+        whiteFrostAlpha = 0.28f,
+        specularStrength = 0.88f,
+        magnification = 0.08f,
+        bevelWidthDp = 24f
     ),
-    IOS27_DEFAULT(
-        label = "iOS 27 Glass",
-        refractionDp = 22f,
-        chromaticDp = 3.0f,
-        blurDp = 2.6f,
-        tintAlpha = 0.16f,
-        specularStrength = 0.78f,
-        magnification = 0.06f
-    ),
-    TINTED_FROST(
-        label = "Tinted",
-        refractionDp = 15f,
-        chromaticDp = 1.8f,
-        blurDp = 4.2f,
-        tintAlpha = 0.34f,
-        specularStrength = 0.56f,
-        magnification = 0.035f
+    APPLE_MILK(
+        label = "Frosted White",
+        refractionDp = 18f,
+        chromaticDp = 2.2f,
+        blurDp = 3.0f,
+        whiteFrostAlpha = 0.48f,
+        specularStrength = 0.72f,
+        magnification = 0.04f,
+        bevelWidthDp = 20f
     )
 }
 
+@Immutable
 data class GlassConfig(
-    val preset: GlassPreset = GlassPreset.IOS26_CLEAR,
-    val refractionDp: Float = GlassPreset.IOS26_CLEAR.refractionDp,
-    val chromaticDp: Float = GlassPreset.IOS26_CLEAR.chromaticDp,
-    val blurDp: Float = GlassPreset.IOS26_CLEAR.blurDp,
-    val tintAlpha: Float = GlassPreset.IOS26_CLEAR.tintAlpha,
-    val specularStrength: Float = GlassPreset.IOS26_CLEAR.specularStrength,
-    val magnification: Float = GlassPreset.IOS26_CLEAR.magnification,
-    val shaderEnabled: Boolean = true
+    val preset: GlassPreset = GlassPreset.IOS26_CRYSTAL,
+    val refractionDp: Float = GlassPreset.IOS26_CRYSTAL.refractionDp,
+    val chromaticDp: Float = GlassPreset.IOS26_CRYSTAL.chromaticDp,
+    val blurDp: Float = GlassPreset.IOS26_CRYSTAL.blurDp,
+    val whiteFrostAlpha: Float = GlassPreset.IOS26_CRYSTAL.whiteFrostAlpha,
+    val specularStrength: Float = GlassPreset.IOS26_CRYSTAL.specularStrength,
+    val magnification: Float = GlassPreset.IOS26_CRYSTAL.magnification,
+    val bevelWidthDp: Float = GlassPreset.IOS26_CRYSTAL.bevelWidthDp,
+    val shaderEnabled: Boolean = true,
+    val accentTheme: AccentTheme = AccentTheme.APPLE_BLUE,
+    val gridSpacing: GridSpacingPreset = GridSpacingPreset.APPLE_TIGHT,
+    val showDateHeaders: Boolean = true,
+    val showGridBadges: Boolean = true,
+    val dockHeightDp: Float = 62f,
+    val dockCornerDp: Float = 31f
 )
 
+@Immutable
 data class ScanProgress(
     val isScanning: Boolean = false,
     val stageTitle: String = "",

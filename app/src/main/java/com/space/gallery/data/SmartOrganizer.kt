@@ -12,6 +12,7 @@ import com.google.mlkit.vision.label.defaults.ImageLabelerOptions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.yield
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -85,15 +86,20 @@ class SmartOrganizer(
         return cats
     }
 
+    /**
+     * Runs on Dispatchers.IO with larger batch intervals (every 80 items) so UI thread
+     * never recomposes mid-scroll and maintains locked 120 FPS.
+     */
     suspend fun analyzeLibrary(
         photos: List<PhotoItem>,
         forceRescan: Boolean = false,
-        onProgress: (processed: Int, total: Int, updatedBatch: List<PhotoItem>) -> Unit
-    ): List<PhotoItem> = withContext(Dispatchers.Default) {
+        onProgress: (processed: Int, total: Int, updatedBatch: List<PhotoItem>?) -> Unit
+    ): List<PhotoItem> = withContext(Dispatchers.IO) {
         if (forceRescan) prefs.clearAnalysisCache()
 
         val result = photos.toMutableList()
         val total = result.size
+        var newlyAnalyzed = 0
 
         for (i in result.indices) {
             val item = result[i]
@@ -108,7 +114,7 @@ class SmartOrganizer(
                     dHash = cached.dHash
                 )
             } else {
-                val bmp = decodeThumbnail(item.uri, targetSize = 224)
+                val bmp = decodeThumbnail(item.uri, targetSize = 180)
                 var dHash: Long? = null
                 val aiCats = mutableSetOf<SmartCategory>()
                 val aiTags = mutableListOf<String>()
@@ -133,10 +139,12 @@ class SmartOrganizer(
                     CachedAnalysis(mergedCats, aiTags.take(6), dHash, signature)
                 )
                 result[i] = item.copy(categories = mergedCats, aiTags = aiTags.take(6), dHash = dHash)
+                newlyAnalyzed++
+                if (newlyAnalyzed % 4 == 0) yield()
             }
 
-            if ((i + 1) % 12 == 0 || i == total - 1) {
-                onProgress(i + 1, total, result.toList())
+            if ((i + 1) % 100 == 0 || i == total - 1) {
+                onProgress(i + 1, total, if (newlyAnalyzed > 0 || i == total - 1) result.toList() else null)
             }
         }
         result

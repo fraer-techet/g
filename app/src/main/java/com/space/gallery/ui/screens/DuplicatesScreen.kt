@@ -32,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -45,6 +46,8 @@ import coil.request.ImageRequest
 import com.space.gallery.SpaceUiState
 import com.space.gallery.data.PhotoItem
 import com.space.gallery.data.formatFileSize
+import com.space.gallery.ui.glass.AppleInkPrimary
+import com.space.gallery.ui.glass.AppleInkSecondary
 
 @Composable
 fun DuplicatesScreen(
@@ -58,26 +61,29 @@ fun DuplicatesScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val accent = state.glassConfig.accentTheme.color
     val selectedPhotos = state.allPhotos.filter { it.id in state.selectedDuplicateIds }
     val selectedBytes = selectedPhotos.sumOf { it.sizeBytes }
 
     LazyColumn(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier
+            .fillMaxSize()
+            .background(Color(0xFFF6F7FB)),
         contentPadding = PaddingValues(
             start = 16.dp,
             end = 16.dp,
             top = topPadding,
             bottom = bottomPadding
         ),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(26.dp))
-                    .background(Color.White.copy(alpha = 0.07f))
-                    .border(0.8.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(26.dp))
+                    .shadow(8.dp, RoundedCornerShape(24.dp), ambientColor = Color.Black.copy(alpha = 0.05f))
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(Color.White)
                     .padding(18.dp)
             ) {
                 Text(
@@ -85,7 +91,7 @@ fun DuplicatesScreen(
                         "Дубликаты не найдены"
                     else
                         "Можно освободить ${formatFileSize(state.totalReclaimableDuplicateBytes)}",
-                    color = Color.White,
+                    color = AppleInkPrimary,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -95,7 +101,7 @@ fun DuplicatesScreen(
                         "64-битный перцептивный анализ dHash проверяет точные и сжатые копии"
                     else
                         "${state.duplicateGroups.size} групп · лучшие оригиналы автоматически сохранены",
-                    color = Color.White.copy(alpha = 0.55f),
+                    color = AppleInkSecondary,
                     fontSize = 12.sp
                 )
 
@@ -109,14 +115,14 @@ fun DuplicatesScreen(
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.12f))
+                                .background(accent.copy(alpha = 0.12f))
                                 .clickable { onSelectAllRedundant() }
                                 .padding(vertical = 12.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 text = "Выбрать лишние",
-                                color = Color.White,
+                                color = accent,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
@@ -127,8 +133,8 @@ fun DuplicatesScreen(
                                 .weight(1f)
                                 .clip(CircleShape)
                                 .background(
-                                    if (selectedPhotos.isNotEmpty()) Color(0xFFFF453A)
-                                    else Color.White.copy(alpha = 0.06f)
+                                    if (selectedPhotos.isNotEmpty()) Color(0xFFFF3B30)
+                                    else Color(0xFFE5E5EA)
                                 )
                                 .clickable(enabled = selectedPhotos.isNotEmpty()) {
                                     onTrashSelected(selectedPhotos)
@@ -140,7 +146,7 @@ fun DuplicatesScreen(
                                 Icon(
                                     imageVector = Icons.Rounded.DeleteOutline,
                                     contentDescription = null,
-                                    tint = if (selectedPhotos.isNotEmpty()) Color.White else Color.White.copy(alpha = 0.35f),
+                                    tint = if (selectedPhotos.isNotEmpty()) Color.White else AppleInkSecondary,
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Spacer(modifier = Modifier.width(5.dp))
@@ -148,7 +154,7 @@ fun DuplicatesScreen(
                                     text = if (selectedPhotos.isNotEmpty())
                                         "Удалить (${selectedPhotos.size} · ${formatFileSize(selectedBytes)})"
                                     else "Пусто",
-                                    color = if (selectedPhotos.isNotEmpty()) Color.White else Color.White.copy(alpha = 0.35f),
+                                    color = if (selectedPhotos.isNotEmpty()) Color.White else AppleInkSecondary,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     maxLines = 1
@@ -170,22 +176,22 @@ fun DuplicatesScreen(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(60.dp)
+                            .size(64.dp)
                             .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.07f)),
+                            .background(Color.White),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.FilterNone,
                             contentDescription = null,
-                            tint = Color.White.copy(alpha = 0.5f),
+                            tint = AppleInkSecondary,
                             modifier = Modifier.size(26.dp)
                         )
                     }
                     Spacer(modifier = Modifier.height(14.dp))
                     Text(
                         text = if (state.scanProgress.isScanning) "Идёт поиск дубликатов..." else "Галерея чистая",
-                        color = Color.White,
+                        color = AppleInkPrimary,
                         fontSize = 17.sp,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -196,8 +202,9 @@ fun DuplicatesScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .shadow(6.dp, RoundedCornerShape(24.dp), ambientColor = Color.Black.copy(alpha = 0.04f))
                         .clip(RoundedCornerShape(24.dp))
-                        .background(Color.White.copy(alpha = 0.05f))
+                        .background(Color.White)
                         .padding(14.dp)
                 ) {
                     Row(
@@ -207,15 +214,19 @@ fun DuplicatesScreen(
                     ) {
                         Text(
                             text = "${group.photos.size} похожих фото",
-                            color = Color.White,
+                            color = AppleInkPrimary,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
                             text = if (group.similarityPercent == 100) "100% копия" else "${group.similarityPercent}%",
-                            color = Color(0xFF64D2FF),
+                            color = accent,
                             fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(accent.copy(alpha = 0.12f))
+                                .padding(horizontal = 9.dp, vertical = 3.dp)
                         )
                     }
                     Spacer(modifier = Modifier.height(10.dp))
@@ -232,8 +243,8 @@ fun DuplicatesScreen(
                                     .aspectRatio(0.84f)
                                     .clip(RoundedCornerShape(18.dp))
                                     .border(
-                                        width = if (isSelected) 2.dp else 0.dp,
-                                        color = if (isSelected) Color(0xFFFF453A) else Color.Transparent,
+                                        width = if (isSelected) 2.5.dp else 0.dp,
+                                        color = if (isSelected) Color(0xFFFF3B30) else Color.Transparent,
                                         shape = RoundedCornerShape(18.dp)
                                     )
                                     .clickable { onPreviewGroup(group.photos, idx) }
@@ -241,8 +252,8 @@ fun DuplicatesScreen(
                                 AsyncImage(
                                     model = ImageRequest.Builder(context)
                                         .data(photo.uri)
-                                        .size(340)
-                                        .crossfade(160)
+                                        .size(320)
+                                        .crossfade(false)
                                         .build(),
                                     contentDescription = photo.displayName,
                                     contentScale = ContentScale.Crop,
@@ -253,10 +264,10 @@ fun DuplicatesScreen(
                                     modifier = Modifier
                                         .align(Alignment.BottomCenter)
                                         .fillMaxWidth()
-                                        .height(50.dp)
+                                        .height(48.dp)
                                         .background(
                                             Brush.verticalGradient(
-                                                listOf(Color.Transparent, Color.Black.copy(alpha = 0.80f))
+                                                listOf(Color.Transparent, Color.Black.copy(alpha = 0.72f))
                                             )
                                         )
                                 )
@@ -264,14 +275,14 @@ fun DuplicatesScreen(
                                 if (isBest) {
                                     Text(
                                         text = "Лучший",
-                                        color = Color.Black,
+                                        color = Color.White,
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.Bold,
                                         modifier = Modifier
                                             .align(Alignment.TopStart)
                                             .padding(8.dp)
                                             .clip(CircleShape)
-                                            .background(Color(0xFF30D158))
+                                            .background(Color(0xFF34C759))
                                             .padding(horizontal = 8.dp, vertical = 3.dp)
                                     )
                                 }
@@ -281,14 +292,14 @@ fun DuplicatesScreen(
                                         .align(Alignment.TopEnd)
                                         .padding(7.dp)
                                         .clip(CircleShape)
-                                        .background(Color.Black.copy(alpha = 0.45f))
+                                        .background(Color.White.copy(alpha = 0.85f))
                                         .clickable { onToggleSelect(photo.id) }
                                         .padding(3.dp)
                                 ) {
                                     Icon(
                                         imageVector = if (isSelected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
                                         contentDescription = "Выбрать",
-                                        tint = if (isSelected) Color(0xFFFF453A) else Color.White,
+                                        tint = if (isSelected) Color(0xFFFF3B30) else AppleInkSecondary,
                                         modifier = Modifier.size(21.dp)
                                     )
                                 }
@@ -306,7 +317,7 @@ fun DuplicatesScreen(
                                     )
                                     Text(
                                         text = "${photo.width}×${photo.height}",
-                                        color = Color.White.copy(alpha = 0.68f),
+                                        color = Color.White.copy(alpha = 0.82f),
                                         fontSize = 10.sp
                                     )
                                 }

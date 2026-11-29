@@ -110,16 +110,29 @@ class SpaceViewModel(application: Application) : AndroidViewModel(application) {
                 photos = photos,
                 forceRescan = forceRescan
             ) { processed, total, batch ->
-                val synced = batch.map { it.copy(isFavorite = it.id in favoriteIds) }
-                applyAndEmit(
-                    photos = synced,
-                    scanProgress = ScanProgress(
-                        isScanning = true,
-                        stageTitle = "Анализ $processed / $total",
-                        processed = processed,
-                        total = total
+                if (batch != null) {
+                    val synced = batch.map { it.copy(isFavorite = it.id in favoriteIds) }
+                    applyAndEmit(
+                        photos = synced,
+                        scanProgress = ScanProgress(
+                            isScanning = true,
+                            stageTitle = "Анализ $processed / $total",
+                            processed = processed,
+                            total = total
+                        )
                     )
-                )
+                } else {
+                    _uiState.update {
+                        it.copy(
+                            scanProgress = ScanProgress(
+                                isScanning = true,
+                                stageTitle = "Анализ $processed / $total",
+                                processed = processed,
+                                total = total
+                            )
+                        )
+                    }
+                }
             }
 
             val finalSynced = analyzed.map { it.copy(isFavorite = it.id in favoriteIds) }
@@ -239,14 +252,20 @@ class SpaceViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun setGridColumns(columns: Int) {
+        val clamped = columns.coerceIn(2, 5)
+        prefs.saveGridColumns(clamped)
+        _uiState.update { it.copy(gridColumns = clamped) }
+    }
+
     fun cycleGridColumns() {
         val next = when (_uiState.value.gridColumns) {
+            2 -> 3
             3 -> 4
             4 -> 5
             else -> 3
         }
-        prefs.saveGridColumns(next)
-        _uiState.update { it.copy(gridColumns = next) }
+        setGridColumns(next)
     }
 
     fun toggleFavorite(photoId: Long) {
@@ -311,9 +330,10 @@ class SpaceViewModel(application: Application) : AndroidViewModel(application) {
             refractionDp = preset.refractionDp,
             chromaticDp = preset.chromaticDp,
             blurDp = preset.blurDp,
-            tintAlpha = preset.tintAlpha,
+            whiteFrostAlpha = preset.whiteFrostAlpha,
             specularStrength = preset.specularStrength,
-            magnification = preset.magnification
+            magnification = preset.magnification,
+            bevelWidthDp = preset.bevelWidthDp
         )
         prefs.saveGlassConfig(updated)
         _uiState.update { it.copy(glassConfig = updated) }
@@ -323,6 +343,13 @@ class SpaceViewModel(application: Application) : AndroidViewModel(application) {
         val updated = transform(_uiState.value.glassConfig)
         prefs.saveGlassConfig(updated)
         _uiState.update { it.copy(glassConfig = updated) }
+    }
+
+    fun resetSettingsDefaults() {
+        val def = GlassConfig()
+        prefs.saveGlassConfig(def)
+        setGridColumns(3)
+        _uiState.update { it.copy(glassConfig = def) }
     }
 
     fun onPhotosDeleted(deletedIds: Set<Long>) {

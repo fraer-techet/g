@@ -12,8 +12,8 @@ android {
         applicationId = "com.space.gallery"
         minSdk = 29
         targetSdk = 35
-        versionCode = 3
-        versionName = "2.0.0-liquid-ios26"
+        versionCode = 4
+        versionName = "4.0.0-apple-white-liquid"
 
         vectorDrawables {
             useSupportLibrary = true

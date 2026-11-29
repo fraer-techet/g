@@ -43,9 +43,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
@@ -61,10 +63,11 @@ import coil.request.ImageRequest
 import com.space.gallery.SpaceUiState
 import com.space.gallery.data.SmartCategory
 import com.space.gallery.data.formatFileSize
+import com.space.gallery.ui.glass.AppleInkPrimary
+import com.space.gallery.ui.glass.AppleInkSecondary
 
 /**
- * Editorial Apple iOS 26 / iOS 27 Collections layout:
- * Full-bleed photographic smart cards, horizontal quick utilities, clean typography.
+ * Pure Apple iOS 26 / iOS 27 White Collections layout.
  */
 @Composable
 fun SmartSpaceScreen(
@@ -77,10 +80,13 @@ fun SmartSpaceScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val accent = state.glassConfig.accentTheme.color
 
-    val smartCategories = SmartCategory.entries
-        .filter { it != SmartCategory.ALL }
-        .sortedByDescending { state.categoryCounts[it] ?: 0 }
+    val smartCategories = remember(state.categoryCounts) {
+        SmartCategory.entries
+            .filter { it != SmartCategory.ALL }
+            .sortedByDescending { state.categoryCounts[it] ?: 0 }
+    }
 
     val pinnedSpotlight = listOf(
         SmartCategory.SCREENSHOTS,
@@ -91,7 +97,9 @@ fun SmartSpaceScreen(
 
     LazyVerticalGrid(
         columns = GridCells.Fixed(2),
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier
+            .fillMaxSize()
+            .background(Color(0xFFF6F7FB)),
         contentPadding = PaddingValues(
             start = 16.dp,
             end = 16.dp,
@@ -101,14 +109,14 @@ fun SmartSpaceScreen(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Compact Apple-style Auto-Organization Strip
+        // White Apple Auto-Organization Card
         item(span = { GridItemSpan(2) }) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .shadow(8.dp, RoundedCornerShape(24.dp), ambientColor = Color.Black.copy(alpha = 0.05f))
                     .clip(RoundedCornerShape(24.dp))
-                    .background(Color.White.copy(alpha = 0.07f))
-                    .border(0.8.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(24.dp))
+                    .background(Color.White)
                     .padding(16.dp)
             ) {
                 Row(
@@ -119,23 +127,23 @@ fun SmartSpaceScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(
                             modifier = Modifier
-                                .size(36.dp)
+                                .size(38.dp)
                                 .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.14f)),
+                                .background(accent.copy(alpha = 0.12f)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.AutoAwesome,
                                 contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(18.dp)
+                                tint = accent,
+                                modifier = Modifier.size(19.dp)
                             )
                         }
                         Spacer(modifier = Modifier.width(12.dp))
                         Column {
                             Text(
-                                text = "Умная организация",
-                                color = Color.White,
+                                text = "Автоорганизация Space",
+                                color = AppleInkPrimary,
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
@@ -144,7 +152,7 @@ fun SmartSpaceScreen(
                                     state.scanProgress.stageTitle
                                 else
                                     "Офлайн AI · ${state.allPhotos.size} фото разложено",
-                                color = Color.White.copy(alpha = 0.55f),
+                                color = AppleInkSecondary,
                                 fontSize = 12.sp
                             )
                         }
@@ -153,21 +161,21 @@ fun SmartSpaceScreen(
                     Box(
                         modifier = Modifier
                             .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.14f))
+                            .background(accent.copy(alpha = 0.12f))
                             .clickable(enabled = !state.scanProgress.isScanning) { onRescan() }
-                            .padding(horizontal = 12.dp, vertical = 7.dp)
+                            .padding(horizontal = 13.dp, vertical = 7.dp)
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
                                 imageVector = Icons.Rounded.Refresh,
                                 contentDescription = "Обновить",
-                                tint = Color.White,
+                                tint = accent,
                                 modifier = Modifier.size(14.dp)
                             )
-                            Spacer(modifier = Modifier.width(5.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
                             Text(
                                 text = "Скан",
-                                color = Color.White,
+                                color = accent,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
@@ -183,46 +191,45 @@ fun SmartSpaceScreen(
                             .fillMaxWidth()
                             .height(5.dp)
                             .clip(CircleShape),
-                        color = Color.White,
-                        trackColor = Color.White.copy(alpha = 0.14f),
+                        color = accent,
+                        trackColor = accent.copy(alpha = 0.14f),
                         strokeCap = StrokeCap.Round
                     )
                 }
             }
         }
 
-        // Apple Photos "Utilities" Horizontal Carousel (Screenshots, Duplicates, Heavy...)
+        // Apple Photos "Utilities" Horizontal Carousel
         item(span = { GridItemSpan(2) }) {
             Column(modifier = Modifier.padding(top = 6.dp)) {
                 Text(
                     text = "Быстрый доступ",
-                    color = Color.White,
+                    color = AppleInkPrimary,
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
-                    letterSpacing = (-0.3).sp
+                    letterSpacing = (-0.4).sp
                 )
                 Spacer(modifier = Modifier.height(10.dp))
                 LazyRow(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     contentPadding = PaddingValues(end = 8.dp)
                 ) {
-                    // Duplicates quick pill
                     item {
-                        UtilityHeroPill(
+                        WhiteUtilityPill(
                             icon = Icons.Rounded.FilterNone,
                             title = "Дубликаты",
                             countText = "${state.totalRedundantCount}",
                             subText = if (state.totalReclaimableDuplicateBytes > 0)
                                 "−${formatFileSize(state.totalReclaimableDuplicateBytes)}"
                             else "Чисто",
-                            accent = Color(0xFFFF453A),
+                            accent = Color(0xFFFF3B30),
                             onClick = onOpenDuplicates
                         )
                     }
                     items(pinnedSpotlight, key = { it.id }) { cat ->
                         val count = state.categoryCounts[cat] ?: 0
                         val size = state.categorySizes[cat] ?: 0L
-                        UtilityHeroPill(
+                        WhiteUtilityPill(
                             icon = categoryIcon(cat),
                             title = cat.title,
                             countText = "$count",
@@ -238,15 +245,15 @@ fun SmartSpaceScreen(
         item(span = { GridItemSpan(2) }) {
             Text(
                 text = "Категории AI",
-                color = Color.White,
+                color = AppleInkPrimary,
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
-                letterSpacing = (-0.3).sp,
+                letterSpacing = (-0.4).sp,
                 modifier = Modifier.padding(top = 8.dp)
             )
         }
 
-        // Full-bleed editorial Apple Photos Category Cards
+        // Full-bleed photographic Apple Photos Category Cards
         items(smartCategories, key = { it.id }) { category ->
             val count = state.categoryCounts[category] ?: 0
             val bytes = state.categorySizes[category] ?: 0L
@@ -256,46 +263,47 @@ fun SmartSpaceScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(192.dp)
+                    .shadow(10.dp, RoundedCornerShape(24.dp), ambientColor = Color.Black.copy(alpha = 0.08f))
                     .clip(RoundedCornerShape(24.dp))
-                    .background(Color(0xFF14161D))
+                    .background(Color.White)
                     .clickable(enabled = count > 0) { onOpenCategory(category) }
             ) {
                 if (cover != null) {
                     AsyncImage(
                         model = ImageRequest.Builder(context)
                             .data(cover.uri)
-                            .size(480)
-                            .crossfade(200)
+                            .size(440)
+                            .crossfade(false)
                             .build(),
                         contentDescription = category.title,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()
                     )
-                }
 
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.verticalGradient(
-                                colors = listOf(
-                                    Color.Black.copy(alpha = 0.08f),
-                                    Color.Black.copy(alpha = 0.25f),
-                                    Color.Black.copy(alpha = 0.82f)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(
+                                Brush.verticalGradient(
+                                    colors = listOf(
+                                        Color.Transparent,
+                                        Color.Black.copy(alpha = 0.18f),
+                                        Color.Black.copy(alpha = 0.72f)
+                                    )
                                 )
                             )
-                        )
-                )
+                    )
+                }
 
-                // Top-left floating glass icon badge
+                // White frosted icon badge
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .padding(12.dp)
                         .size(34.dp)
                         .clip(CircleShape)
-                        .background(Color.Black.copy(alpha = 0.36f))
-                        .border(0.8.dp, Color.White.copy(alpha = 0.28f), CircleShape),
+                        .background(Color.White.copy(alpha = 0.88f))
+                        .border(0.6.dp, Color.White, CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -306,22 +314,23 @@ fun SmartSpaceScreen(
                     )
                 }
 
-                // Bottom editorial caption
                 Column(
                     modifier = Modifier
                         .align(Alignment.BottomStart)
                         .padding(14.dp)
                 ) {
+                    val titleColor = if (cover != null) Color.White else AppleInkPrimary
+                    val subColor = if (cover != null) Color.White.copy(alpha = 0.82f) else AppleInkSecondary
                     Text(
                         text = category.title,
-                        color = Color.White,
+                        color = titleColor,
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = (-0.2).sp
                     )
                     Text(
                         text = if (count > 0) "$count · ${formatFileSize(bytes)}" else category.subtitle,
-                        color = Color.White.copy(alpha = 0.72f),
+                        color = subColor,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Medium
                     )
@@ -332,7 +341,7 @@ fun SmartSpaceScreen(
 }
 
 @Composable
-private fun UtilityHeroPill(
+private fun WhiteUtilityPill(
     icon: ImageVector,
     title: String,
     countText: String,
@@ -342,9 +351,9 @@ private fun UtilityHeroPill(
 ) {
     Row(
         modifier = Modifier
+            .shadow(6.dp, RoundedCornerShape(22.dp), ambientColor = Color.Black.copy(alpha = 0.04f))
             .clip(RoundedCornerShape(22.dp))
-            .background(Color.White.copy(alpha = 0.08f))
-            .border(0.8.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(22.dp))
+            .background(Color.White)
             .clickable { onClick() }
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -353,7 +362,7 @@ private fun UtilityHeroPill(
             modifier = Modifier
                 .size(36.dp)
                 .clip(CircleShape)
-                .background(accent.copy(alpha = 0.18f)),
+                .background(accent.copy(alpha = 0.13f)),
             contentAlignment = Alignment.Center
         ) {
             Icon(
@@ -367,13 +376,13 @@ private fun UtilityHeroPill(
         Column {
             Text(
                 text = title,
-                color = Color.White,
+                color = AppleInkPrimary,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold
             )
             Text(
                 text = "$countText · $subText",
-                color = Color.White.copy(alpha = 0.55f),
+                color = AppleInkSecondary,
                 fontSize = 11.sp
             )
         }

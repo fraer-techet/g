@@ -76,6 +76,8 @@ import coil.request.ImageRequest
 import com.space.gallery.data.GlassConfig
 import com.space.gallery.data.PhotoItem
 import com.space.gallery.data.PhotoMetadata
+import com.space.gallery.ui.glass.AppleInkPrimary
+import com.space.gallery.ui.glass.AppleInkSecondary
 import com.space.gallery.ui.glass.LiquidGlassSurface
 import com.space.gallery.ui.glass.liquidGlassBackdrop
 import com.space.gallery.ui.glass.rememberLiquidGlassBackdropState
@@ -100,6 +102,7 @@ fun PhotoViewerScreen(
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val viewerBackdrop = rememberLiquidGlassBackdropState()
+    val accent = glassConfig.accentTheme.color
 
     var hudVisible by remember { mutableStateOf(true) }
     var showMetadataSheet by remember { mutableStateOf(false) }
@@ -130,9 +133,9 @@ fun PhotoViewerScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black)
+            .background(Color.White)
     ) {
-        // PHOTO BACKDROP LAYER WITH LIVE AGSL LIQUID GLASS REFRACTION!
+        // PHOTO BACKDROP LAYER WITH LIVE AGSL WHITE LIQUID GLASS REFRACTION
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -176,7 +179,7 @@ fun PhotoViewerScreen(
                     AsyncImage(
                         model = ImageRequest.Builder(context)
                             .data(item.uri)
-                            .crossfade(160)
+                            .crossfade(false)
                             .build(),
                         contentDescription = item.displayName,
                         contentScale = ContentScale.Fit,
@@ -193,7 +196,7 @@ fun PhotoViewerScreen(
             }
         }
 
-        // TOP FLOATING APPLE LIQUID GLASS BUTTONS (Back Orb + Date Pill + Info Orb)
+        // TOP FLOATING APPLE WHITE LIQUID GLASS ORBS
         AnimatedVisibility(
             visible = hudVisible && currentPhoto != null && !showMetadataSheet,
             enter = fadeIn() + slideInVertically { -it / 2 },
@@ -209,7 +212,6 @@ fun PhotoViewerScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    // Left circular Back Glass Orb
                     LiquidGlassSurface(
                         modifier = Modifier
                             .size(44.dp)
@@ -222,7 +224,7 @@ fun PhotoViewerScreen(
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.ArrowBackIos,
                                 contentDescription = "Назад",
-                                tint = Color.White,
+                                tint = AppleInkPrimary,
                                 modifier = Modifier
                                     .size(18.dp)
                                     .padding(start = 4.dp)
@@ -230,7 +232,6 @@ fun PhotoViewerScreen(
                         }
                     }
 
-                    // Center floating Date Pill
                     LiquidGlassSurface(
                         cornerRadius = 22.dp,
                         config = glassConfig,
@@ -242,14 +243,14 @@ fun PhotoViewerScreen(
                         ) {
                             Text(
                                 text = shortDateFmt.format(Date(currentPhoto.effectiveTimestampMs)),
-                                color = Color.White,
+                                color = AppleInkPrimary,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1
                             )
                             Text(
                                 text = currentPhoto.bucketName,
-                                color = Color.White.copy(alpha = 0.62f),
+                                color = AppleInkSecondary,
                                 fontSize = 10.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -257,7 +258,6 @@ fun PhotoViewerScreen(
                         }
                     }
 
-                    // Right Info / EXIF Glass Orb
                     LiquidGlassSurface(
                         modifier = Modifier
                             .size(44.dp)
@@ -273,7 +273,7 @@ fun PhotoViewerScreen(
                             Icon(
                                 imageVector = Icons.Rounded.Info,
                                 contentDescription = "EXIF",
-                                tint = Color.White,
+                                tint = AppleInkPrimary,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -282,7 +282,7 @@ fun PhotoViewerScreen(
             }
         }
 
-        // BOTTOM FLOATING APPLE LIQUID GLASS ACTION DOCK (Refracts the photo underneath!)
+        // BOTTOM FLOATING APPLE WHITE LIQUID GLASS ACTION DOCK
         AnimatedVisibility(
             visible = hudVisible && currentPhoto != null && !showMetadataSheet,
             enter = fadeIn() + slideInVertically { it / 2 },
@@ -290,11 +290,11 @@ fun PhotoViewerScreen(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                .padding(horizontal = 42.dp, vertical = 20.dp)
+                .padding(horizontal = 46.dp, vertical = 20.dp)
         ) {
             if (currentPhoto != null) {
                 val heartScale by animateFloatAsState(
-                    targetValue = if (currentPhoto.isFavorite) 1.18f else 1.0f,
+                    targetValue = if (currentPhoto.isFavorite) 1.20f else 1.0f,
                     animationSpec = spring(dampingRatio = 0.42f, stiffness = Spring.StiffnessMedium),
                     label = "heartPop"
                 )
@@ -302,8 +302,8 @@ fun PhotoViewerScreen(
                 LiquidGlassSurface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(60.dp),
-                    cornerRadius = 30.dp,
+                        .height(58.dp),
+                    cornerRadius = 29.dp,
                     config = glassConfig,
                     slot = viewerBackdrop.slot0TabBar
                 ) {
@@ -317,7 +317,7 @@ fun PhotoViewerScreen(
                         ViewerOrbIcon(
                             icon = Icons.Rounded.IosShare,
                             contentDescription = "Поделиться",
-                            tint = Color.White,
+                            tint = accent,
                             onClick = {
                                 val sendIntent = Intent(Intent.ACTION_SEND).apply {
                                     type = currentPhoto.mimeType
@@ -330,7 +330,7 @@ fun PhotoViewerScreen(
                         ViewerOrbIcon(
                             icon = if (currentPhoto.isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                             contentDescription = "Избранное",
-                            tint = if (currentPhoto.isFavorite) Color(0xFFFF6482) else Color.White,
+                            tint = if (currentPhoto.isFavorite) Color(0xFFFF2D55) else AppleInkPrimary,
                             scale = heartScale,
                             onClick = {
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -340,7 +340,7 @@ fun PhotoViewerScreen(
                         ViewerOrbIcon(
                             icon = Icons.Rounded.Info,
                             contentDescription = "Метаданные",
-                            tint = Color.White,
+                            tint = AppleInkPrimary,
                             onClick = {
                                 showMetadataSheet = true
                                 onRequestMetadata(currentPhoto)
@@ -349,7 +349,7 @@ fun PhotoViewerScreen(
                         ViewerOrbIcon(
                             icon = Icons.Rounded.DeleteOutline,
                             contentDescription = "В корзину",
-                            tint = Color(0xFFFF6961),
+                            tint = Color(0xFFFF3B30),
                             onClick = { onDeletePhoto(currentPhoto) }
                         )
                     }
@@ -357,7 +357,7 @@ fun PhotoViewerScreen(
             }
         }
 
-        // LIQUID GLASS EXIF METADATA SHEET
+        // WHITE LIQUID GLASS EXIF METADATA SHEET
         AnimatedVisibility(
             visible = showMetadataSheet && currentPhoto != null,
             enter = fadeIn() + slideInVertically { it },
@@ -371,8 +371,7 @@ fun PhotoViewerScreen(
                 LiquidGlassSurface(
                     modifier = Modifier.fillMaxWidth(),
                     cornerRadius = 32.dp,
-                    config = glassConfig,
-                    modalFallbackColor = Color(0xFF12141C)
+                    config = glassConfig
                 ) {
                     Column(
                         modifier = Modifier
@@ -387,7 +386,7 @@ fun PhotoViewerScreen(
                         ) {
                             Text(
                                 text = "Сведения о фото",
-                                color = Color.White,
+                                color = AppleInkPrimary,
                                 fontSize = 18.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -395,7 +394,7 @@ fun PhotoViewerScreen(
                                 modifier = Modifier
                                     .size(32.dp)
                                     .clip(CircleShape)
-                                    .background(Color.White.copy(alpha = 0.14f))
+                                    .background(Color.Black.copy(alpha = 0.07f))
                                     .clickable {
                                         showMetadataSheet = false
                                         onCloseMetadata()
@@ -405,7 +404,7 @@ fun PhotoViewerScreen(
                                 Icon(
                                     imageVector = Icons.Rounded.Close,
                                     contentDescription = "Закрыть",
-                                    tint = Color.White,
+                                    tint = AppleInkPrimary,
                                     modifier = Modifier.size(17.dp)
                                 )
                             }
@@ -421,19 +420,17 @@ fun PhotoViewerScreen(
                                 contentAlignment = Alignment.Center
                             ) {
                                 CircularProgressIndicator(
-                                    color = Color.White,
-                                    strokeWidth = 2.dp,
+                                    color = accent,
+                                    strokeWidth = 2.2.dp,
                                     modifier = Modifier.size(26.dp)
                                 )
                             }
                         } else {
-                            // Apple Photos Camera & EXIF Capsule Card
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(18.dp))
-                                    .background(Color.White.copy(alpha = 0.08f))
-                                    .border(0.7.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(18.dp))
+                                    .background(Color(0xFFF2F3F7))
                                     .padding(14.dp)
                             ) {
                                 Row(
@@ -443,20 +440,20 @@ fun PhotoViewerScreen(
                                 ) {
                                     Text(
                                         text = metadata.cameraModel ?: metadata.mimeType,
-                                        color = Color.White,
+                                        color = AppleInkPrimary,
                                         fontSize = 14.sp,
                                         fontWeight = FontWeight.SemiBold
                                     )
                                     Text(
                                         text = "${metadata.megapixels} · ${metadata.fileSize}",
-                                        color = Color.White.copy(alpha = 0.6f),
+                                        color = AppleInkSecondary,
                                         fontSize = 12.sp
                                     )
                                 }
                                 Spacer(modifier = Modifier.height(5.dp))
                                 Text(
                                     text = metadata.lensSpecs ?: "${metadata.dimensions} · ${metadata.mimeType}",
-                                    color = Color.White.copy(alpha = 0.78f),
+                                    color = AppleInkSecondary,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Medium
                                 )
@@ -475,7 +472,7 @@ fun PhotoViewerScreen(
                                                 .height(16.dp)
                                                 .clip(CircleShape)
                                                 .background(col)
-                                                .border(0.7.dp, Color.White.copy(alpha = 0.25f), CircleShape)
+                                                .border(0.7.dp, Color.Black.copy(alpha = 0.08f), CircleShape)
                                         )
                                     }
                                 }
@@ -504,18 +501,18 @@ fun PhotoViewerScreen(
                                             fontWeight = FontWeight.SemiBold,
                                             modifier = Modifier
                                                 .clip(CircleShape)
-                                                .background(cat.accentColor.copy(alpha = 0.16f))
+                                                .background(cat.accentColor.copy(alpha = 0.13f))
                                                 .padding(horizontal = 10.dp, vertical = 4.dp)
                                         )
                                     }
                                     currentPhoto.aiTags.forEach { tag ->
                                         Text(
                                             text = "#$tag",
-                                            color = Color.White.copy(alpha = 0.78f),
+                                            color = AppleInkSecondary,
                                             fontSize = 11.sp,
                                             modifier = Modifier
                                                 .clip(CircleShape)
-                                                .background(Color.White.copy(alpha = 0.10f))
+                                                .background(Color(0xFFF2F3F7))
                                                 .padding(horizontal = 9.dp, vertical = 4.dp)
                                         )
                                     }
@@ -568,13 +565,13 @@ private fun MetaRow(label: String, value: String) {
     ) {
         Text(
             text = label,
-            color = Color.White.copy(alpha = 0.50f),
+            color = AppleInkSecondary,
             fontSize = 13.sp,
             modifier = Modifier.width(104.dp)
         )
         Text(
             text = value,
-            color = Color.White.copy(alpha = 0.94f),
+            color = AppleInkPrimary,
             fontSize = 13.sp,
             fontWeight = FontWeight.Medium,
             modifier = Modifier.weight(1f)

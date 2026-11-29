@@ -24,16 +24,16 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Build Debug APK
+      - name: Build Release-Tuned Debug APK
         run: gradle assembleDebug --stacktrace
 
       - name: Rename APK
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk dist/SpaceGallery-LiquidGlass-v3.apk
+          cp app/build/outputs/apk/debug/app-debug.apk dist/SpaceGallery-LiquidGlass-v4.apk
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: SpaceGallery-LiquidGlass-v3-APK
-          path: dist/SpaceGallery-LiquidGlass-v3.apk
+          name: SpaceGallery-LiquidGlass-v4-APK
+          path: dist/SpaceGallery-LiquidGlass-v4.apk

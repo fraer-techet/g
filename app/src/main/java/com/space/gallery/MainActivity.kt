@@ -47,7 +47,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBackIos
@@ -62,11 +61,10 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -88,6 +86,8 @@ import com.space.gallery.data.PhotoItem
 import com.space.gallery.data.SmartCategory
 import com.space.gallery.data.SortOrder
 import com.space.gallery.data.SpaceTab
+import com.space.gallery.ui.glass.AppleInkPrimary
+import com.space.gallery.ui.glass.AppleInkSecondary
 import com.space.gallery.ui.glass.AppleLiquidBottomDock
 import com.space.gallery.ui.glass.GlassMenuItem
 import com.space.gallery.ui.glass.LiquidGlassDropdown
@@ -105,18 +105,18 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT)
+            statusBarStyle = SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
         )
         setContent {
             MaterialTheme(
-                colorScheme = darkColorScheme(
-                    background = Color.Black,
-                    surface = Color(0xFF101218),
-                    primary = Color.White,
-                    onPrimary = Color.Black,
-                    onBackground = Color.White,
-                    onSurface = Color.White
+                colorScheme = lightColorScheme(
+                    background = Color.White,
+                    surface = Color.White,
+                    primary = Color(0xFF007AFF),
+                    onPrimary = Color.White,
+                    onBackground = AppleInkPrimary,
+                    onSurface = AppleInkPrimary
                 )
             ) {
                 SpaceGalleryApp()
@@ -130,6 +130,7 @@ private fun SpaceGalleryApp(vm: SpaceViewModel = viewModel()) {
     val context = LocalContext.current
     val state by vm.uiState.collectAsState()
     val backdropState = rememberLiquidGlassBackdropState()
+    val accent = state.glassConfig.accentTheme.color
 
     val libraryGridState = rememberLazyGridState()
     val favoritesGridState = rememberLazyGridState()
@@ -137,12 +138,6 @@ private fun SpaceGalleryApp(vm: SpaceViewModel = viewModel()) {
     var menuExpanded by remember { mutableStateOf(false) }
     var glassSettingsOpen by remember { mutableStateOf(false) }
     var pendingDeleteIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
-
-    val compactDock by remember {
-        derivedStateOf {
-            state.selectedTab == SpaceTab.LIBRARY && libraryGridState.firstVisibleItemIndex > 12
-        }
-    }
 
     val requiredPermissions = remember {
         when {
@@ -220,9 +215,9 @@ private fun SpaceGalleryApp(vm: SpaceViewModel = viewModel()) {
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val topFeedPadding = statusTop + 66.dp
-    val bottomFeedPadding = navBottom + 104.dp
+    val bottomFeedPadding = navBottom + state.glassConfig.dockHeightDp.dp + 38.dp
 
-    val menuItems = remember(state.sortOrder, state.selectedCategory, state.gridColumns) {
+    val menuItems = remember(state.sortOrder, state.selectedCategory, state.gridColumns, state.glassConfig.preset) {
         buildList {
             SortOrder.entries.forEach { order ->
                 add(
@@ -254,7 +249,7 @@ private fun SpaceGalleryApp(vm: SpaceViewModel = viewModel()) {
             add(
                 GlassMenuItem(
                     id = "glass_optics",
-                    title = "Оптика Liquid Glass",
+                    title = "Настройки Space",
                     subtitle = state.glassConfig.preset.label,
                     icon = Icons.Rounded.Tune
                 )
@@ -279,10 +274,10 @@ private fun SpaceGalleryApp(vm: SpaceViewModel = viewModel()) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black)
+            .background(Color.White)
     ) {
         // =====================================================================
-        // LAYER 1: FULL-BLEED PHOTO CONTENT WITH REAL-TIME AGSL LIQUID GLASS
+        // LAYER 1: FULL-BLEED WHITE GALLERY WITH REAL-TIME AGSL LIQUID GLASS
         // =====================================================================
         Box(
             modifier = Modifier
@@ -291,7 +286,7 @@ private fun SpaceGalleryApp(vm: SpaceViewModel = viewModel()) {
         ) {
             if (state.isLoading && state.allPhotos.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp)
+                    CircularProgressIndicator(color = accent, strokeWidth = 2.2.dp)
                 }
             } else {
                 AnimatedContent(
@@ -305,6 +300,7 @@ private fun SpaceGalleryApp(vm: SpaceViewModel = viewModel()) {
                             gridState = libraryGridState,
                             sortOrder = state.sortOrder,
                             gridColumns = state.gridColumns,
+                            config = state.glassConfig,
                             topPadding = topFeedPadding,
                             bottomPadding = bottomFeedPadding,
                             emptyTitle = "Фото не найдены",
@@ -336,6 +332,7 @@ private fun SpaceGalleryApp(vm: SpaceViewModel = viewModel()) {
                             gridState = favoritesGridState,
                             sortOrder = SortOrder.DATE_DESC,
                             gridColumns = state.gridColumns,
+                            config = state.glassConfig,
                             topPadding = topFeedPadding,
                             bottomPadding = bottomFeedPadding,
                             emptyTitle = "Избранное пусто",
@@ -346,17 +343,17 @@ private fun SpaceGalleryApp(vm: SpaceViewModel = viewModel()) {
                 }
             }
 
-            // Ultra-soft top vignette so editorial white title stays legible over bright skies
+            // Soft white top fade so editorial dark title stays crisp over scrolling photos
             Box(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
-                    .height(statusTop + 88.dp)
+                    .height(statusTop + 82.dp)
                     .background(
                         Brush.verticalGradient(
                             colors = listOf(
-                                Color.Black.copy(alpha = 0.64f),
-                                Color.Black.copy(alpha = 0.24f),
+                                Color.White.copy(alpha = 0.88f),
+                                Color.White.copy(alpha = 0.45f),
                                 Color.Transparent
                             )
                         )
@@ -364,7 +361,6 @@ private fun SpaceGalleryApp(vm: SpaceViewModel = viewModel()) {
             )
         }
 
-        // Dismiss backdrop click when dropdown is open
         if (menuExpanded) {
             Box(
                 modifier = Modifier
@@ -377,7 +373,7 @@ private fun SpaceGalleryApp(vm: SpaceViewModel = viewModel()) {
         }
 
         // =====================================================================
-        // LAYER 2: MINIMAL APPLE iOS 26/27 TOP OVERLAY (NO HEAVY BAR!)
+        // LAYER 2: APPLE WHITE TOP HEADER + FLOATING GLASS CONTROLS
         // =====================================================================
         Column(
             modifier = Modifier
@@ -390,7 +386,6 @@ private fun SpaceGalleryApp(vm: SpaceViewModel = viewModel()) {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Top-Left: Clean Apple Title OR Floating Liquid Glass Back Pill if category active
                 if (state.selectedTab == SpaceTab.LIBRARY && state.selectedCategory != SmartCategory.ALL) {
                     LiquidGlassSurface(
                         modifier = Modifier
@@ -407,20 +402,20 @@ private fun SpaceGalleryApp(vm: SpaceViewModel = viewModel()) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.ArrowBackIos,
                                 contentDescription = "Все фото",
-                                tint = Color.White,
+                                tint = accent,
                                 modifier = Modifier.size(15.dp)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
                                 text = state.selectedCategory.title,
-                                color = Color.White,
+                                color = AppleInkPrimary,
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = "${state.filteredPhotos.size}",
-                                color = Color.White.copy(alpha = 0.62f),
+                                color = AppleInkSecondary,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Medium
                             )
@@ -430,21 +425,21 @@ private fun SpaceGalleryApp(vm: SpaceViewModel = viewModel()) {
                     Column(modifier = Modifier.padding(start = 2.dp)) {
                         Text(
                             text = screenTitle,
-                            color = Color.White,
-                            fontSize = 26.sp,
+                            color = AppleInkPrimary,
+                            fontSize = 27.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = (-0.5).sp
                         )
                         Text(
                             text = screenSubtitle,
-                            color = Color.White.copy(alpha = 0.62f),
+                            color = AppleInkSecondary,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Medium
                         )
                     }
                 }
 
-                // Top-Right: Detached Floating Liquid Glass Action Pill (Tune + More •••)
+                // Top-Right White Liquid Glass Action Pill
                 LiquidGlassSurface(
                     modifier = Modifier.height(44.dp),
                     cornerRadius = 22.dp,
@@ -468,8 +463,8 @@ private fun SpaceGalleryApp(vm: SpaceViewModel = viewModel()) {
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Tune,
-                                contentDescription = "Оптика стекла",
-                                tint = Color.White,
+                                contentDescription = "Настройки Space",
+                                tint = AppleInkPrimary,
                                 modifier = Modifier.size(19.dp)
                             )
                         }
@@ -482,8 +477,8 @@ private fun SpaceGalleryApp(vm: SpaceViewModel = viewModel()) {
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.MoreHoriz,
-                                contentDescription = "Меню и сортировка",
-                                tint = Color.White,
+                                contentDescription = "Меню",
+                                tint = AppleInkPrimary,
                                 modifier = Modifier.size(21.dp)
                             )
                         }
@@ -491,7 +486,6 @@ private fun SpaceGalleryApp(vm: SpaceViewModel = viewModel()) {
                 }
             }
 
-            // AGSL-Refracted Liquid Glass Dropdown Menu anchored cleanly below top-right pill
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -524,7 +518,7 @@ private fun SpaceGalleryApp(vm: SpaceViewModel = viewModel()) {
         }
 
         // =====================================================================
-        // LAYER 3: RIGHT-EDGE INTERACTIVE LIQUID GLASS DATE SCRUBBER
+        // LAYER 3: RIGHT-EDGE WHITE LIQUID GLASS DATE SCRUBBER
         // =====================================================================
         if (state.selectedTab == SpaceTab.LIBRARY && !menuExpanded && !state.isSearchActive) {
             LiquidGlassFastScroller(
@@ -539,8 +533,7 @@ private fun SpaceGalleryApp(vm: SpaceViewModel = viewModel()) {
         }
 
         // =====================================================================
-        // LAYER 4: ICONIC iOS 26/27 BOTTOM FLOATING TAB BAR + SEARCH ORB
-        //          OR MORPHED LIQUID GLASS SEARCH CAPSULE
+        // LAYER 4: ICON-ONLY FLOATING LIQUID GLASS TAB BAR + SEARCH ORB
         // =====================================================================
         AnimatedVisibility(
             visible = !state.isSearchActive,
@@ -548,7 +541,7 @@ private fun SpaceGalleryApp(vm: SpaceViewModel = viewModel()) {
             exit = fadeOut() + slideOutVertically { it / 2 },
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(start = 16.dp, end = 16.dp, bottom = navBottom + 14.dp)
+                .padding(start = 18.dp, end = 18.dp, bottom = navBottom + 14.dp)
         ) {
             AppleLiquidBottomDock(
                 selectedTab = state.selectedTab,
@@ -563,7 +556,6 @@ private fun SpaceGalleryApp(vm: SpaceViewModel = viewModel()) {
                 },
                 onLongPressDock = { glassSettingsOpen = true },
                 duplicateBadgeCount = state.totalRedundantCount,
-                compactMode = compactDock,
                 backdropState = backdropState,
                 config = state.glassConfig
             )
@@ -579,7 +571,6 @@ private fun SpaceGalleryApp(vm: SpaceViewModel = viewModel()) {
                 .padding(start = 16.dp, end = 16.dp, bottom = navBottom + 14.dp)
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                // Quick smart category suggestion pills above morphing search bar
                 val quickTags = listOf(
                     SmartCategory.SCREENSHOTS,
                     SmartCategory.CAMERA,
@@ -597,13 +588,13 @@ private fun SpaceGalleryApp(vm: SpaceViewModel = viewModel()) {
                         val active = state.selectedCategory == cat
                         Text(
                             text = cat.title,
-                            color = if (active) Color.Black else Color.White,
+                            color = if (active) Color.White else AppleInkPrimary,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier
                                 .clip(CircleShape)
-                                .background(if (active) Color.White else Color.Black.copy(alpha = 0.62f))
-                                .border(0.8.dp, Color.White.copy(alpha = 0.28f), CircleShape)
+                                .background(if (active) accent else Color.White.copy(alpha = 0.92f))
+                                .border(0.7.dp, Color.Black.copy(alpha = 0.08f), CircleShape)
                                 .clickable {
                                     val next = if (active) SmartCategory.ALL else cat
                                     vm.selectCategory(next, switchToLibrary = true)
@@ -613,7 +604,6 @@ private fun SpaceGalleryApp(vm: SpaceViewModel = viewModel()) {
                     }
                 }
 
-                // Morphed Full-Width Liquid Glass Search Capsule (uses AGSL slot2SearchOrb!)
                 LiquidGlassSurface(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -631,7 +621,7 @@ private fun SpaceGalleryApp(vm: SpaceViewModel = viewModel()) {
                         Icon(
                             imageVector = Icons.Rounded.Search,
                             contentDescription = null,
-                            tint = Color.White.copy(alpha = 0.78f),
+                            tint = AppleInkSecondary,
                             modifier = Modifier.size(21.dp)
                         )
                         Spacer(modifier = Modifier.width(10.dp))
@@ -639,7 +629,7 @@ private fun SpaceGalleryApp(vm: SpaceViewModel = viewModel()) {
                             if (state.searchQuery.isEmpty()) {
                                 Text(
                                     text = "Скриншоты, люди, еда, папки...",
-                                    color = Color.White.copy(alpha = 0.50f),
+                                    color = AppleInkSecondary,
                                     fontSize = 15.sp
                                 )
                             }
@@ -648,27 +638,27 @@ private fun SpaceGalleryApp(vm: SpaceViewModel = viewModel()) {
                                 onValueChange = { vm.setSearchQuery(it) },
                                 singleLine = true,
                                 textStyle = TextStyle(
-                                    color = Color.White,
+                                    color = AppleInkPrimary,
                                     fontSize = 16.sp,
                                     fontWeight = FontWeight.Medium
                                 ),
-                                cursorBrush = SolidColor(Color.White),
+                                cursorBrush = SolidColor(accent),
                                 modifier = Modifier.fillMaxWidth()
                             )
                         }
                         Box(
                             modifier = Modifier
-                                .size(34.dp)
+                                .size(32.dp)
                                 .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.16f))
+                                .background(Color.Black.copy(alpha = 0.07f))
                                 .clickable { vm.setSearchActive(false) },
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Close,
                                 contentDescription = "Закрыть поиск",
-                                tint = Color.White,
-                                modifier = Modifier.size(18.dp)
+                                tint = AppleInkPrimary,
+                                modifier = Modifier.size(17.dp)
                             )
                         }
                     }
@@ -677,18 +667,21 @@ private fun SpaceGalleryApp(vm: SpaceViewModel = viewModel()) {
         }
 
         // =====================================================================
-        // LAYER 5: LIQUID GLASS OPTICS SETTINGS OVERLAY
+        // LAYER 5: FULL CUSTOMIZATION STUDIO SHEET
         // =====================================================================
         GlassSettingsOverlay(
             visible = glassSettingsOpen,
             config = state.glassConfig,
+            gridColumns = state.gridColumns,
             onDismiss = { glassSettingsOpen = false },
             onSelectPreset = { vm.applyGlassPreset(it) },
+            onSelectGridColumns = { vm.setGridColumns(it) },
+            onResetDefaults = { vm.resetSettingsDefaults() },
             onUpdateConfig = { vm.updateGlassConfig(it) }
         )
 
         // =====================================================================
-        // LAYER 6: FULLSCREEN PHOTO VIEWER WITH LIVE AGSL LIQUID GLASS HUD
+        // LAYER 6: FULLSCREEN PHOTO VIEWER
         // =====================================================================
         val viewerIndex = state.viewerInitialIndex
         if (viewerIndex != null && state.viewerPhotos.isNotEmpty()) {
@@ -714,9 +707,8 @@ private fun PermissionGateScreen(onGrantClick: () -> Unit) {
         modifier = Modifier
             .fillMaxSize()
             .background(
-                Brush.radialGradient(
-                    colors = listOf(Color(0xFF1A2030), Color.Black),
-                    radius = 1100f
+                Brush.verticalGradient(
+                    colors = listOf(Color(0xFFF3F7FF), Color.White)
                 )
             )
             .padding(28.dp),
@@ -724,8 +716,7 @@ private fun PermissionGateScreen(onGrantClick: () -> Unit) {
     ) {
         LiquidGlassSurface(
             modifier = Modifier.fillMaxWidth(),
-            cornerRadius = 32.dp,
-            modalFallbackColor = Color(0xFF12151E)
+            cornerRadius = 32.dp
         ) {
             Column(
                 modifier = Modifier.padding(28.dp),
@@ -735,29 +726,28 @@ private fun PermissionGateScreen(onGrantClick: () -> Unit) {
                     modifier = Modifier
                         .size(64.dp)
                         .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.14f))
-                        .border(1.dp, Color.White.copy(alpha = 0.32f), CircleShape),
+                        .background(Color(0xFF007AFF).copy(alpha = 0.12f)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.AutoAwesome,
                         contentDescription = null,
-                        tint = Color.White,
+                        tint = Color(0xFF007AFF),
                         modifier = Modifier.size(30.dp)
                     )
                 }
                 Spacer(modifier = Modifier.height(20.dp))
                 Text(
                     text = "Space",
-                    color = Color.White,
+                    color = AppleInkPrimary,
                     fontSize = 28.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = (-0.4).sp
                 )
                 Spacer(modifier = Modifier.height(10.dp))
                 Text(
-                    text = "Умная галерея с живой оптикой Apple Liquid Glass, офлайн AI-категориями и поиском дубликатов.",
-                    color = Color.White.copy(alpha = 0.68f),
+                    text = "Умная галерея в светлом стиле Apple Liquid Glass с офлайн AI-сортировкой и поиском дубликатов.",
+                    color = AppleInkSecondary,
                     fontSize = 14.sp,
                     lineHeight = 20.sp
                 )
@@ -766,14 +756,14 @@ private fun PermissionGateScreen(onGrantClick: () -> Unit) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(CircleShape)
-                        .background(Color.White)
+                        .background(Color(0xFF007AFF))
                         .clickable { onGrantClick() }
                         .padding(vertical = 15.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = "Открыть доступ к фото",
-                        color = Color.Black,
+                        color = Color.White,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.SemiBold
                     )

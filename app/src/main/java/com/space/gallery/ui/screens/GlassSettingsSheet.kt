@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -26,6 +27,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -38,8 +40,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.space.gallery.data.AccentTheme
 import com.space.gallery.data.GlassConfig
 import com.space.gallery.data.GlassPreset
+import com.space.gallery.data.GridSpacingPreset
+import com.space.gallery.ui.glass.AppleInkPrimary
+import com.space.gallery.ui.glass.AppleInkSecondary
 import com.space.gallery.ui.glass.LiquidGlassSlider
 import com.space.gallery.ui.glass.LiquidGlassSurface
 import com.space.gallery.ui.glass.LiquidGlassToggle
@@ -48,10 +54,15 @@ import com.space.gallery.ui.glass.LiquidGlassToggle
 fun GlassSettingsOverlay(
     visible: Boolean,
     config: GlassConfig,
+    gridColumns: Int,
     onDismiss: () -> Unit,
     onSelectPreset: (GlassPreset) -> Unit,
+    onSelectGridColumns: (Int) -> Unit,
+    onResetDefaults: () -> Unit,
     onUpdateConfig: ((GlassConfig) -> GlassConfig) -> Unit
 ) {
+    val accent = config.accentTheme.color
+
     AnimatedVisibility(
         visible = visible,
         enter = fadeIn(),
@@ -60,7 +71,7 @@ fun GlassSettingsOverlay(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.38f))
+                .background(Color.Black.copy(alpha = 0.24f))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null
@@ -75,6 +86,7 @@ fun GlassSettingsOverlay(
                 LiquidGlassSurface(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .heightIn(max = 640.dp)
                         .navigationBarsPadding()
                         .padding(horizontal = 12.dp, vertical = 12.dp)
                         .clickable(
@@ -82,8 +94,7 @@ fun GlassSettingsOverlay(
                             indication = null
                         ) {},
                     cornerRadius = 32.dp,
-                    config = config,
-                    modalFallbackColor = Color(0xFF12141C)
+                    config = config
                 ) {
                     Column(
                         modifier = Modifier
@@ -97,45 +108,62 @@ fun GlassSettingsOverlay(
                         ) {
                             Column {
                                 Text(
-                                    text = "Оптика Liquid Glass",
-                                    color = Color.White,
+                                    text = "Студия Space & Liquid Glass",
+                                    color = AppleInkPrimary,
                                     fontSize = 18.sp,
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
                                     text = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
-                                        "AGSL GPU-линза · Android ${Build.VERSION.RELEASE}"
+                                        "AGSL 120 FPS · Полная настройка стекла и сетки"
                                     else
-                                        "Нужен Android 13+ для GPU-преломления",
-                                    color = Color.White.copy(alpha = 0.55f),
+                                        "Настройка интерфейса и сетки",
+                                    color = AppleInkSecondary,
                                     fontSize = 11.sp
                                 )
                             }
-                            Box(
-                                modifier = Modifier
-                                    .size(34.dp)
-                                    .clip(CircleShape)
-                                    .background(Color.White.copy(alpha = 0.14f))
-                                    .clickable { onDismiss() },
-                                contentAlignment = Alignment.Center
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Close,
-                                    contentDescription = "Закрыть",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(18.dp)
+                                Text(
+                                    text = "Сброс",
+                                    color = accent,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .background(accent.copy(alpha = 0.12f))
+                                        .clickable { onResetDefaults() }
+                                        .padding(horizontal = 11.dp, vertical = 6.dp)
                                 )
+                                Box(
+                                    modifier = Modifier
+                                        .size(32.dp)
+                                        .clip(CircleShape)
+                                        .background(Color.Black.copy(alpha = 0.07f))
+                                        .clickable { onDismiss() },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Close,
+                                        contentDescription = "Закрыть",
+                                        tint = AppleInkPrimary,
+                                        modifier = Modifier.size(17.dp)
+                                    )
+                                }
                             }
                         }
 
                         Spacer(modifier = Modifier.height(16.dp))
 
-                        // Generation Segmented Presets
+                        // 1. Glass Generation Presets
+                        SectionHeader("СТИЛЬ СТЕКЛА")
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.08f))
+                                .background(Color(0xFFF2F3F7))
                                 .padding(4.dp),
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
@@ -152,7 +180,7 @@ fun GlassSettingsOverlay(
                                 ) {
                                     Text(
                                         text = preset.label,
-                                        color = if (active) Color.Black else Color.White.copy(alpha = 0.85f),
+                                        color = if (active) accent else AppleInkSecondary,
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         maxLines = 1
@@ -161,8 +189,45 @@ fun GlassSettingsOverlay(
                             }
                         }
 
+                        Spacer(modifier = Modifier.height(16.dp))
+
+                        // 2. Accent Color Picker
+                        SectionHeader("АКЦЕНТНЫЙ ЦВЕТ APPLE")
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            AccentTheme.entries.forEach { theme ->
+                                val selected = config.accentTheme == theme
+                                Box(
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clip(CircleShape)
+                                        .background(theme.color)
+                                        .border(
+                                            width = if (selected) 2.5.dp else 0.dp,
+                                            color = if (selected) Color.White else Color.Transparent,
+                                            shape = CircleShape
+                                        )
+                                        .clickable { onUpdateConfig { it.copy(accentTheme = theme) } },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (selected) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Check,
+                                            contentDescription = theme.label,
+                                            tint = Color.White,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
                         Spacer(modifier = Modifier.height(18.dp))
 
+                        // 3. Optical Shader Sliders
+                        SectionHeader("ФИЗИКА ЖИДКОГО СТЕКЛА")
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -170,75 +235,202 @@ fun GlassSettingsOverlay(
                         ) {
                             Text(
                                 text = "Живое преломление AGSL",
-                                color = Color.White,
+                                color = AppleInkPrimary,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Medium
                             )
                             LiquidGlassToggle(
                                 checked = config.shaderEnabled,
+                                accentColor = accent,
                                 onCheckedChange = { enabled ->
                                     onUpdateConfig { it.copy(shaderEnabled = enabled) }
                                 }
                             )
                         }
 
-                        Spacer(modifier = Modifier.height(16.dp))
-
+                        Spacer(modifier = Modifier.height(12.dp))
                         LiquidGlassSlider(
-                            label = "Сила преломления граней",
+                            label = "Преломление граней (Refraction)",
                             value = config.refractionDp,
-                            valueRange = 0f..48f,
+                            valueRange = 0f..54f,
                             valueDisplay = "${config.refractionDp.toInt()} dp",
+                            accentColor = accent,
                             onValueChange = { v -> onUpdateConfig { it.copy(refractionDp = v) } }
                         )
-                        Spacer(modifier = Modifier.height(12.dp))
-
+                        Spacer(modifier = Modifier.height(10.dp))
+                        LiquidGlassSlider(
+                            label = "Ширина выпуклой фаски (Bevel)",
+                            value = config.bevelWidthDp,
+                            valueRange = 8f..42f,
+                            valueDisplay = "${config.bevelWidthDp.toInt()} dp",
+                            accentColor = accent,
+                            onValueChange = { v -> onUpdateConfig { it.copy(bevelWidthDp = v) } }
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
                         LiquidGlassSlider(
                             label = "Хроматическая дисперсия RGB",
                             value = config.chromaticDp,
-                            valueRange = 0f..8f,
+                            valueRange = 0f..10f,
                             valueDisplay = String.format("%.1f", config.chromaticDp),
+                            accentColor = accent,
                             onValueChange = { v -> onUpdateConfig { it.copy(chromaticDp = v) } }
                         )
-                        Spacer(modifier = Modifier.height(12.dp))
-
+                        Spacer(modifier = Modifier.height(10.dp))
                         LiquidGlassSlider(
                             label = "Увеличение линзы (Zoom)",
                             value = config.magnification,
-                            valueRange = 0f..0.18f,
+                            valueRange = 0f..0.22f,
                             valueDisplay = "+${(config.magnification * 100).toInt()}%",
+                            accentColor = accent,
                             onValueChange = { v -> onUpdateConfig { it.copy(magnification = v) } }
                         )
-                        Spacer(modifier = Modifier.height(12.dp))
-
+                        Spacer(modifier = Modifier.height(10.dp))
                         LiquidGlassSlider(
-                            label = "Матовость (Clear ↔ Frost)",
+                            label = "Белая кристальность (Crystal ↔ Milk)",
+                            value = config.whiteFrostAlpha,
+                            valueRange = 0.04f..0.60f,
+                            valueDisplay = "${(config.whiteFrostAlpha * 100).toInt()}%",
+                            accentColor = accent,
+                            onValueChange = { v -> onUpdateConfig { it.copy(whiteFrostAlpha = v) } }
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        LiquidGlassSlider(
+                            label = "Размытие под стеклом",
                             value = config.blurDp,
-                            valueRange = 0f..6f,
+                            valueRange = 0f..5f,
                             valueDisplay = String.format("%.1f", config.blurDp),
+                            accentColor = accent,
                             onValueChange = { v -> onUpdateConfig { it.copy(blurDp = v) } }
                         )
-                        Spacer(modifier = Modifier.height(12.dp))
-
+                        Spacer(modifier = Modifier.height(10.dp))
                         LiquidGlassSlider(
-                            label = "Тонировка стекла",
-                            value = config.tintAlpha,
-                            valueRange = 0.02f..0.46f,
-                            valueDisplay = "${(config.tintAlpha * 100).toInt()}%",
-                            onValueChange = { v -> onUpdateConfig { it.copy(tintAlpha = v) } }
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        LiquidGlassSlider(
-                            label = "Спекулярный блик по кромке",
+                            label = "Яркость белых бликов",
                             value = config.specularStrength,
-                            valueRange = 0.15f..1.25f,
+                            valueRange = 0.2f..1.35f,
                             valueDisplay = "${(config.specularStrength * 100).toInt()}%",
+                            accentColor = accent,
                             onValueChange = { v -> onUpdateConfig { it.copy(specularStrength = v) } }
                         )
+
+                        Spacer(modifier = Modifier.height(18.dp))
+
+                        // 4. Layout & Grid Customization
+                        SectionHeader("СЕТКА И НИЖНИЙ ДОК")
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            listOf(2, 3, 4, 5).forEach { cols ->
+                                val active = gridColumns == cols
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(if (active) accent else Color(0xFFF2F3F7))
+                                        .clickable { onSelectGridColumns(cols) }
+                                        .padding(vertical = 9.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = "$cols кол.",
+                                        color = if (active) Color.White else AppleInkPrimary,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            GridSpacingPreset.entries.forEach { preset ->
+                                val active = config.gridSpacing == preset
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(if (active) accent else Color(0xFFF2F3F7))
+                                        .clickable { onUpdateConfig { it.copy(gridSpacing = preset) } }
+                                        .padding(vertical = 9.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = "Отступ ${preset.label}",
+                                        color = if (active) Color.White else AppleInkPrimary,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(12.dp))
+                        LiquidGlassSlider(
+                            label = "Высота нижней панели",
+                            value = config.dockHeightDp,
+                            valueRange = 54f..72f,
+                            valueDisplay = "${config.dockHeightDp.toInt()} dp",
+                            accentColor = accent,
+                            onValueChange = { v ->
+                                onUpdateConfig { it.copy(dockHeightDp = v, dockCornerDp = v * 0.5f) }
+                            }
+                        )
+
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Заголовки дат в ленте",
+                                color = AppleInkPrimary,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                            LiquidGlassToggle(
+                                checked = config.showDateHeaders,
+                                accentColor = accent,
+                                onCheckedChange = { onUpdateConfig { it.copy(showDateHeaders = it) } }
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Значки скриншотов и лайков",
+                                color = AppleInkPrimary,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                            LiquidGlassToggle(
+                                checked = config.showGridBadges,
+                                accentColor = accent,
+                                onCheckedChange = { onUpdateConfig { it.copy(showGridBadges = it) } }
+                            )
+                        }
                     }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun SectionHeader(title: String) {
+    Text(
+        text = title,
+        color = AppleInkSecondary,
+        fontSize = 11.sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = 1.1.sp,
+        modifier = Modifier.padding(bottom = 8.dp)
+    )
 }

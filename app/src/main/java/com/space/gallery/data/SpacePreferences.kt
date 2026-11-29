@@ -12,7 +12,7 @@ data class CachedAnalysis(
 )
 
 class SpacePreferences(context: Context) {
-    private val prefs = context.getSharedPreferences("space_gallery_v3_prefs", Context.MODE_PRIVATE)
+    private val prefs = context.getSharedPreferences("space_gallery_v4_prefs", Context.MODE_PRIVATE)
     private val cachePrefs = context.getSharedPreferences("space_analysis_cache", Context.MODE_PRIVATE)
 
     fun loadFavorites(): Set<Long> {
@@ -24,24 +24,38 @@ class SpacePreferences(context: Context) {
         prefs.edit().putStringSet("favorite_ids", ids.map { it.toString() }.toSet()).apply()
     }
 
-    fun loadGridColumns(): Int = prefs.getInt("grid_columns", 3).coerceIn(3, 5)
+    fun loadGridColumns(): Int = prefs.getInt("grid_columns", 3).coerceIn(2, 5)
 
     fun saveGridColumns(columns: Int) {
-        prefs.edit().putInt("grid_columns", columns.coerceIn(3, 5)).apply()
+        prefs.edit().putInt("grid_columns", columns.coerceIn(2, 5)).apply()
     }
 
     fun loadGlassConfig(): GlassConfig {
-        val presetName = prefs.getString("glass_preset", GlassPreset.IOS26_CLEAR.name)
-        val preset = GlassPreset.entries.firstOrNull { it.name == presetName } ?: GlassPreset.IOS26_CLEAR
+        val presetName = prefs.getString("glass_preset", GlassPreset.IOS26_CRYSTAL.name)
+        val preset = GlassPreset.entries.firstOrNull { it.name == presetName } ?: GlassPreset.IOS26_CRYSTAL
+
+        val accentName = prefs.getString("accent_theme", AccentTheme.APPLE_BLUE.name)
+        val accent = AccentTheme.entries.firstOrNull { it.name == accentName } ?: AccentTheme.APPLE_BLUE
+
+        val spacingName = prefs.getString("grid_spacing", GridSpacingPreset.APPLE_TIGHT.name)
+        val spacing = GridSpacingPreset.entries.firstOrNull { it.name == spacingName } ?: GridSpacingPreset.APPLE_TIGHT
+
         return GlassConfig(
             preset = preset,
             refractionDp = prefs.getFloat("glass_refraction_dp", preset.refractionDp),
             chromaticDp = prefs.getFloat("glass_chromatic_dp", preset.chromaticDp),
             blurDp = prefs.getFloat("glass_blur_dp", preset.blurDp),
-            tintAlpha = prefs.getFloat("glass_tint", preset.tintAlpha),
+            whiteFrostAlpha = prefs.getFloat("glass_white_frost", preset.whiteFrostAlpha),
             specularStrength = prefs.getFloat("glass_spec", preset.specularStrength),
             magnification = prefs.getFloat("glass_mag", preset.magnification),
-            shaderEnabled = prefs.getBoolean("glass_shader_enabled", true)
+            bevelWidthDp = prefs.getFloat("glass_bevel_dp", preset.bevelWidthDp),
+            shaderEnabled = prefs.getBoolean("glass_shader_enabled", true),
+            accentTheme = accent,
+            gridSpacing = spacing,
+            showDateHeaders = prefs.getBoolean("show_date_headers", true),
+            showGridBadges = prefs.getBoolean("show_grid_badges", true),
+            dockHeightDp = prefs.getFloat("dock_height_dp", 62f),
+            dockCornerDp = prefs.getFloat("dock_corner_dp", 31f)
         )
     }
 
@@ -51,10 +65,17 @@ class SpacePreferences(context: Context) {
             .putFloat("glass_refraction_dp", config.refractionDp)
             .putFloat("glass_chromatic_dp", config.chromaticDp)
             .putFloat("glass_blur_dp", config.blurDp)
-            .putFloat("glass_tint", config.tintAlpha)
+            .putFloat("glass_white_frost", config.whiteFrostAlpha)
             .putFloat("glass_spec", config.specularStrength)
             .putFloat("glass_mag", config.magnification)
+            .putFloat("glass_bevel_dp", config.bevelWidthDp)
             .putBoolean("glass_shader_enabled", config.shaderEnabled)
+            .putString("accent_theme", config.accentTheme.name)
+            .putString("grid_spacing", config.gridSpacing.name)
+            .putBoolean("show_date_headers", config.showDateHeaders)
+            .putBoolean("show_grid_badges", config.showGridBadges)
+            .putFloat("dock_height_dp", config.dockHeightDp)
+            .putFloat("dock_corner_dp", config.dockCornerDp)
             .apply()
     }
 

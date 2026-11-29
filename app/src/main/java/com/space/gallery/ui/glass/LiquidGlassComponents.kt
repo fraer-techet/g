@@ -53,6 +53,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -78,13 +79,13 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sign
 
+val AppleInkPrimary = Color(0xFF111318)
+val AppleInkSecondary = Color(0xFF5A606E)
+
 /**
- * Pure Apple Liquid Glass Container.
- *
- * When `slot != null` on Android 13+, the AGSL GPU shader renders the true refraction,
- * RGB dispersion, contact shadow, and Fresnel rim directly on the live pixels underneath —
- * so this container stays CRYSTAL CLEAR with zero muddy tint covering the optics!
- * On Android 10–12 or modal sheets (`slot == null`), renders a refined translucent Apple fallback.
+ * Pure Apple White Liquid Glass Surface.
+ * When backed by the AGSL GPU shader (`slot != null`), stays 100% transparent so the GPU
+ * renders real crystal refraction, chromatic dispersion, and specular highlights unobstructed.
  */
 @Composable
 fun LiquidGlassSurface(
@@ -92,7 +93,6 @@ fun LiquidGlassSurface(
     cornerRadius: Dp = 28.dp,
     config: GlassConfig = GlassConfig(),
     slot: GlassSlotState? = null,
-    modalFallbackColor: Color = Color(0xFF14161E),
     content: @Composable BoxScope.() -> Unit
 ) {
     val shape = RoundedCornerShape(cornerRadius)
@@ -113,28 +113,35 @@ fun LiquidGlassSurface(
     }
 
     val visualMod = if (liveAgsl) {
-        // Ultra-subtle optical polish only — let the GPU AGSL refraction shine 100% unobstructed!
         Modifier.clip(shape)
     } else {
-        val borderBrush = Brush.linearGradient(
-            colors = listOf(
-                Color.White.copy(alpha = 0.42f),
-                Color.White.copy(alpha = 0.08f),
-                Color.White.copy(alpha = 0.04f),
-                Color.White.copy(alpha = 0.24f)
-            )
-        )
         Modifier
+            .shadow(
+                elevation = 16.dp,
+                shape = shape,
+                ambientColor = Color.Black.copy(alpha = 0.08f),
+                spotColor = Color.Black.copy(alpha = 0.14f)
+            )
             .clip(shape)
             .background(
                 Brush.verticalGradient(
                     colors = listOf(
-                        Color.White.copy(alpha = 0.14f),
-                        modalFallbackColor.copy(alpha = 0.84f)
+                        Color.White.copy(alpha = 0.94f),
+                        Color(0xFFF6F8FC).copy(alpha = 0.88f)
                     )
                 )
             )
-            .border(1.dp, borderBrush, shape)
+            .border(
+                width = 1.dp,
+                brush = Brush.linearGradient(
+                    colors = listOf(
+                        Color.White,
+                        Color.Black.copy(alpha = 0.06f),
+                        Color.White.copy(alpha = 0.9f)
+                    )
+                ),
+                shape = shape
+            )
     }
 
     Box(
@@ -146,9 +153,9 @@ fun LiquidGlassSurface(
 }
 
 /**
- * Signature iOS 26 / iOS 27 Split Bottom Navigation:
- * Left: Floating Liquid Glass Tab Bar with physically draggable crystal magnifying lens.
- * Right: Detached Floating Circular Liquid Glass Search Orb.
+ * Pure Icon-Only Apple iOS 26 / iOS 27 Floating Liquid Glass Bottom Dock:
+ * - Left: Sleek crystal pill with 4 crisp vector icons ONLY (no text labels!) + draggable magnifying lens.
+ * - Right: Detached circular Search Orb.
  */
 @Composable
 fun AppleLiquidBottomDock(
@@ -157,7 +164,6 @@ fun AppleLiquidBottomDock(
     onOpenSearch: () -> Unit,
     onLongPressDock: () -> Unit,
     duplicateBadgeCount: Int,
-    compactMode: Boolean,
     backdropState: LiquidGlassBackdropState,
     config: GlassConfig,
     modifier: Modifier = Modifier
@@ -165,12 +171,10 @@ fun AppleLiquidBottomDock(
     val tabs = SpaceTab.entries
     val haptic = LocalHapticFeedback.current
     val density = LocalDensity.current
+    val accent = config.accentTheme.color
 
-    val dockHeight by animateDpAsState(
-        targetValue = if (compactMode) 54.dp else 64.dp,
-        animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow),
-        label = "dockHeight"
-    )
+    val dockHeight = config.dockHeightDp.dp
+    val dockCorner = config.dockCornerDp.dp
 
     var barWidthPx by remember { mutableFloatStateOf(0f) }
     var barRectInRoot by remember { mutableStateOf(Rect.Zero) }
@@ -184,31 +188,31 @@ fun AppleLiquidBottomDock(
     val animatedIndex by animateFloatAsState(
         targetValue = dragFraction,
         animationSpec = spring(
-            dampingRatio = if (isDragging) Spring.DampingRatioNoBouncy else 0.58f,
+            dampingRatio = if (isDragging) Spring.DampingRatioNoBouncy else 0.56f,
             stiffness = if (isDragging) Spring.StiffnessHigh else Spring.StiffnessMediumLow
         ),
         label = "liquidLensPos"
     )
 
     val lensScaleX by animateFloatAsState(
-        targetValue = if (isDragging) 1.18f else 1.0f,
-        animationSpec = spring(dampingRatio = 0.52f, stiffness = Spring.StiffnessMedium),
+        targetValue = if (isDragging) 1.22f else 1.0f,
+        animationSpec = spring(dampingRatio = 0.50f, stiffness = Spring.StiffnessMedium),
         label = "lensScaleX"
     )
 
     val lensScaleY by animateFloatAsState(
-        targetValue = if (isDragging) 1.14f else 1.0f,
-        animationSpec = spring(dampingRatio = 0.52f, stiffness = Spring.StiffnessMedium),
+        targetValue = if (isDragging) 1.16f else 1.0f,
+        animationSpec = spring(dampingRatio = 0.50f, stiffness = Spring.StiffnessMedium),
         label = "lensScaleY"
     )
 
     val dragBoostAnim by animateFloatAsState(
         targetValue = if (isDragging) 1f else 0f,
-        animationSpec = spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMedium),
+        animationSpec = spring(dampingRatio = 0.68f, stiffness = Spring.StiffnessMedium),
         label = "lensDragBoost"
     )
 
-    // Sync exact Draggable Liquid Lens coordinates directly to AGSL GPU slot1Lens at 120 FPS
+    // Sync exact Draggable Liquid Lens coordinates directly to AGSL GPU slot1Lens
     LaunchedEffect(animatedIndex, barRectInRoot, lensScaleX, lensScaleY, dragBoostAnim) {
         backdropState.lensDragBoost = dragBoostAnim
         backdropState.touchPower = dragBoostAnim
@@ -243,7 +247,7 @@ fun AppleLiquidBottomDock(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // LEFT: Floating Liquid Glass Tab Bar Pill
+        // LEFT: Icon-Only Floating Liquid Glass Capsule
         LiquidGlassSurface(
             modifier = Modifier
                 .weight(1f)
@@ -286,7 +290,6 @@ fun AppleLiquidBottomDock(
                             )
                             if (barWidthPx > 0f) {
                                 val prevSnap = dragFraction.roundToInt()
-                                // Elastic rubber-band beyond edges
                                 val raw = (change.position.x / barWidthPx) * tabs.size - 0.5f
                                 val clamped = when {
                                     raw < 0f -> raw * 0.25f
@@ -303,14 +306,14 @@ fun AppleLiquidBottomDock(
                         }
                     )
                 },
-            cornerRadius = 32.dp,
+            cornerRadius = dockCorner,
             config = config,
             slot = backdropState.slot0TabBar
         ) {
             val liveAgsl = config.shaderEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
 
-            // Fallback visual lens only when AGSL is disabled / older Android
-            if (!liveAgsl && barWidthPx > 0f) {
+            // Soft white pill highlight inside lens (works both with AGSL and on Android 10-12)
+            if (barWidthPx > 0f) {
                 val padPx = with(density) { 4.dp.toPx() }
                 val slotW = (barWidthPx - padPx * 2f) / tabs.size
                 val lensX = (padPx + animatedIndex * slotW).roundToInt()
@@ -324,9 +327,11 @@ fun AppleLiquidBottomDock(
                             scaleX = lensScaleX
                             scaleY = lensScaleY
                         }
-                        .clip(RoundedCornerShape(28.dp))
-                        .background(Color.White.copy(alpha = 0.20f))
-                        .border(1.dp, Color.White.copy(alpha = 0.55f), RoundedCornerShape(28.dp))
+                        .clip(CircleShape)
+                        .background(
+                            if (liveAgsl) Color.White.copy(alpha = if (isDragging) 0.14f else 0.34f)
+                            else accent.copy(alpha = 0.12f)
+                        )
                 )
             }
 
@@ -340,8 +345,13 @@ fun AppleLiquidBottomDock(
                     val distFromLens = abs(animatedIndex - tab.index.toFloat())
                     val lensFocus = (1f - distFromLens).coerceIn(0f, 1f)
                     val isSelected = tab == selectedTab
-                    val iconScale = 0.94f + lensFocus * (if (isDragging) 0.22f else 0.10f)
-                    val tintAlpha = 0.62f + lensFocus * 0.38f
+                    val iconScale = 0.96f + lensFocus * (if (isDragging) 0.26f else 0.14f)
+
+                    val iconColor = when {
+                        isSelected && tab == SpaceTab.FAVORITES -> Color(0xFFFF2D55)
+                        isSelected -> accent
+                        else -> AppleInkPrimary.copy(alpha = 0.72f)
+                    }
 
                     Box(
                         modifier = Modifier
@@ -361,52 +371,35 @@ fun AppleLiquidBottomDock(
                             },
                         contentAlignment = Alignment.Center
                     ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center,
+                        Box(
                             modifier = Modifier.graphicsLayer {
                                 scaleX = iconScale
                                 scaleY = iconScale
                             }
                         ) {
-                            Box {
-                                Icon(
-                                    imageVector = tabIcon(tab),
-                                    contentDescription = tab.label,
-                                    tint = if (isSelected && tab == SpaceTab.FAVORITES)
-                                        Color(0xFFFF6482)
-                                    else
-                                        Color.White.copy(alpha = tintAlpha),
-                                    modifier = Modifier.size(if (compactMode) 22.dp else 21.dp)
-                                )
-                                if (tab == SpaceTab.DUPLICATES && duplicateBadgeCount > 0) {
-                                    Box(
-                                        modifier = Modifier
-                                            .align(Alignment.TopEnd)
-                                            .offset(x = 8.dp, y = (-4).dp)
-                                            .clip(CircleShape)
-                                            .background(Color(0xFFFF453A))
-                                            .padding(horizontal = 4.dp, vertical = 1.dp)
-                                    ) {
-                                        Text(
-                                            text = if (duplicateBadgeCount > 99) "99+" else "$duplicateBadgeCount",
-                                            color = Color.White,
-                                            fontSize = 8.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            lineHeight = 9.sp
-                                        )
-                                    }
+                            Icon(
+                                imageVector = tabIcon(tab),
+                                contentDescription = tab.label,
+                                tint = iconColor,
+                                modifier = Modifier.size(24.dp)
+                            )
+                            if (tab == SpaceTab.DUPLICATES && duplicateBadgeCount > 0) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .offset(x = 7.dp, y = (-3).dp)
+                                        .clip(CircleShape)
+                                        .background(Color(0xFFFF3B30))
+                                        .padding(horizontal = 4.dp, vertical = 1.dp)
+                                ) {
+                                    Text(
+                                        text = if (duplicateBadgeCount > 99) "99+" else "$duplicateBadgeCount",
+                                        color = Color.White,
+                                        fontSize = 8.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        lineHeight = 9.sp
+                                    )
                                 }
-                            }
-                            if (!compactMode) {
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Text(
-                                    text = tab.label,
-                                    color = Color.White.copy(alpha = tintAlpha),
-                                    fontSize = 10.sp,
-                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                                    maxLines = 1
-                                )
                             }
                         }
                     }
@@ -414,7 +407,7 @@ fun AppleLiquidBottomDock(
             }
         }
 
-        // RIGHT: Detached Floating Circular Liquid Glass Search Orb (Iconic iOS 26/27!)
+        // RIGHT: Detached Circular Liquid Glass Search Orb
         LiquidGlassSurface(
             modifier = Modifier
                 .size(dockHeight)
@@ -425,7 +418,7 @@ fun AppleLiquidBottomDock(
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     onOpenSearch()
                 },
-            cornerRadius = 32.dp,
+            cornerRadius = dockCorner,
             config = config,
             slot = backdropState.slot2SearchOrb
         ) {
@@ -433,8 +426,8 @@ fun AppleLiquidBottomDock(
                 Icon(
                     imageVector = Icons.Rounded.Search,
                     contentDescription = "Поиск",
-                    tint = Color.White,
-                    modifier = Modifier.size(23.dp)
+                    tint = AppleInkPrimary,
+                    modifier = Modifier.size(24.dp)
                 )
             }
         }
@@ -458,8 +451,7 @@ data class GlassMenuItem(
 )
 
 /**
- * True AGSL-refracted Apple iOS 26 / iOS 27 Liquid Glass Dropdown Menu.
- * Morphs out from the top-right glass button with spring physics and bends photos behind it!
+ * True AGSL-refracted Apple White Liquid Glass Dropdown Menu.
  */
 @Composable
 fun LiquidGlassDropdown(
@@ -472,6 +464,7 @@ fun LiquidGlassDropdown(
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
+    val accent = config.accentTheme.color
 
     AnimatedVisibility(
         visible = expanded,
@@ -500,7 +493,7 @@ fun LiquidGlassDropdown(
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp, vertical = 5.dp)
                                 .height(0.6.dp)
-                                .background(Color.White.copy(alpha = 0.18f))
+                                .background(Color.Black.copy(alpha = 0.10f))
                         )
                     } else {
                         Row(
@@ -509,7 +502,7 @@ fun LiquidGlassDropdown(
                                 .padding(horizontal = 7.dp, vertical = 1.5.dp)
                                 .clip(RoundedCornerShape(17.dp))
                                 .background(
-                                    if (item.checked) Color.White.copy(alpha = 0.16f) else Color.Transparent
+                                    if (item.checked) accent.copy(alpha = 0.12f) else Color.Transparent
                                 )
                                 .clickable {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -523,7 +516,7 @@ fun LiquidGlassDropdown(
                                 Icon(
                                     imageVector = item.icon,
                                     contentDescription = null,
-                                    tint = Color.White.copy(alpha = 0.92f),
+                                    tint = if (item.checked) accent else AppleInkPrimary,
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(modifier = Modifier.width(11.dp))
@@ -531,14 +524,14 @@ fun LiquidGlassDropdown(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = item.title,
-                                    color = Color.White,
+                                    color = if (item.checked) accent else AppleInkPrimary,
                                     fontSize = 14.sp,
                                     fontWeight = if (item.checked) FontWeight.SemiBold else FontWeight.Medium
                                 )
                                 if (item.subtitle != null) {
                                     Text(
                                         text = item.subtitle,
-                                        color = Color.White.copy(alpha = 0.58f),
+                                        color = AppleInkSecondary,
                                         fontSize = 11.sp
                                     )
                                 }
@@ -547,7 +540,7 @@ fun LiquidGlassDropdown(
                                 Icon(
                                     imageVector = Icons.Rounded.Check,
                                     contentDescription = null,
-                                    tint = Color.White,
+                                    tint = accent,
                                     modifier = Modifier.size(17.dp)
                                 )
                             }
@@ -560,8 +553,7 @@ fun LiquidGlassDropdown(
 }
 
 /**
- * Interactive Apple iOS 26 Liquid Glass Droplet Slider with expanding transparent crystal thumb
- * and elastic rubber-band stretch past track edges.
+ * Interactive Apple iOS 26 White Liquid Glass Droplet Slider with rubber-band stretch.
  */
 @Composable
 fun LiquidGlassSlider(
@@ -569,6 +561,7 @@ fun LiquidGlassSlider(
     value: Float,
     valueRange: ClosedFloatingPointRange<Float>,
     valueDisplay: String,
+    accentColor: Color = Color(0xFF007AFF),
     onValueChange: (Float) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -584,7 +577,7 @@ fun LiquidGlassSlider(
         label = "dropletW"
     )
     val thumbHeight by animateDpAsState(
-        targetValue = if (dragging) 30.dp else 20.dp,
+        targetValue = if (dragging) 30.dp else 21.dp,
         animationSpec = spring(dampingRatio = 0.52f, stiffness = Spring.StiffnessMedium),
         label = "dropletH"
     )
@@ -602,25 +595,25 @@ fun LiquidGlassSlider(
         ) {
             Text(
                 text = label,
-                color = Color.White.copy(alpha = 0.90f),
+                color = AppleInkPrimary,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Medium
             )
             Text(
                 text = valueDisplay,
-                color = Color.White.copy(alpha = 0.56f),
+                color = AppleInkSecondary,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold
             )
         }
-        Spacer(modifier = Modifier.height(7.dp))
+        Spacer(modifier = Modifier.height(6.dp))
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(36.dp)
                 .graphicsLayer {
-                    scaleX = 1f + abs(trackStretch) * 0.035f
-                    translationX = trackStretch * 8f
+                    scaleX = 1f + abs(trackStretch) * 0.03f
+                    translationX = trackStretch * 7f
                 }
                 .onGloballyPositioned { trackWidthPx = it.size.width.toFloat().coerceAtLeast(1f) }
                 .pointerInput(valueRange) {
@@ -658,17 +651,15 @@ fun LiquidGlassSlider(
             Canvas(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(if (dragging) 10.dp else 7.dp)
+                    .height(if (dragging) 9.dp else 6.dp)
             ) {
                 val r = size.height * 0.5f
                 drawRoundRect(
-                    color = Color.White.copy(alpha = 0.16f),
+                    color = Color.Black.copy(alpha = 0.09f),
                     cornerRadius = CornerRadius(r, r)
                 )
                 drawRoundRect(
-                    brush = Brush.horizontalGradient(
-                        listOf(Color.White.copy(alpha = 0.72f), Color.White)
-                    ),
+                    color = accentColor,
                     size = size.copy(width = (size.width * normalized).coerceAtLeast(r * 2f)),
                     cornerRadius = CornerRadius(r, r)
                 )
@@ -680,30 +671,18 @@ fun LiquidGlassSlider(
                 .roundToInt()
                 .coerceIn(0, (trackWidthPx - thumbPx).roundToInt().coerceAtLeast(0))
 
-            // Transparent Liquid Droplet Lens Thumb when dragged!
             Box(
                 modifier = Modifier
                     .offset { IntOffset(xPos, 0) }
                     .size(width = thumbWidth, height = thumbHeight)
+                    .shadow(4.dp, RoundedCornerShape(16.dp))
                     .clip(RoundedCornerShape(16.dp))
                     .background(
-                        Brush.verticalGradient(
-                            colors = if (dragging) {
-                                listOf(Color.White.copy(alpha = 0.34f), Color.White.copy(alpha = 0.08f))
-                            } else {
-                                listOf(Color.White, Color(0xFFE6EAF2))
-                            }
-                        )
+                        if (dragging) Color.White.copy(alpha = 0.55f) else Color.White
                     )
                     .border(
-                        width = if (dragging) 1.4.dp else 1.dp,
-                        brush = Brush.linearGradient(
-                            listOf(
-                                Color.White.copy(alpha = 0.95f),
-                                Color.White.copy(alpha = 0.25f),
-                                Color.White.copy(alpha = 0.72f)
-                            )
-                        ),
+                        width = 1.2.dp,
+                        color = if (dragging) accentColor.copy(alpha = 0.6f) else Color.Black.copy(alpha = 0.08f),
                         shape = RoundedCornerShape(16.dp)
                     )
             )
@@ -712,11 +691,12 @@ fun LiquidGlassSlider(
 }
 
 /**
- * Interactive Apple iOS 26 Liquid Glass Toggle Switch (morphs into crystal droplet on press).
+ * Interactive Apple iOS 26 White Liquid Glass Toggle Switch.
  */
 @Composable
 fun LiquidGlassToggle(
     checked: Boolean,
+    accentColor: Color = Color(0xFF34C759),
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -739,12 +719,7 @@ fun LiquidGlassToggle(
             .size(width = 56.dp, height = 30.dp)
             .clip(RoundedCornerShape(15.dp))
             .background(
-                if (checked) Color(0xFF30D158) else Color.White.copy(alpha = 0.16f)
-            )
-            .border(
-                width = 1.dp,
-                color = Color.White.copy(alpha = if (checked) 0.5f else 0.22f),
-                shape = RoundedCornerShape(15.dp)
+                if (checked) accentColor else Color.Black.copy(alpha = 0.11f)
             )
             .pointerInput(checked) {
                 detectTapGestures(
@@ -765,15 +740,9 @@ fun LiquidGlassToggle(
             modifier = Modifier
                 .offset(x = if (checked && pressed) 19.dp else thumbOffset)
                 .size(width = thumbW, height = 24.dp)
+                .shadow(3.dp, RoundedCornerShape(12.dp))
                 .clip(RoundedCornerShape(12.dp))
-                .background(
-                    if (pressed) Color.White.copy(alpha = 0.35f) else Color.White
-                )
-                .border(
-                    width = if (pressed) 1.3.dp else 0.dp,
-                    color = Color.White.copy(alpha = 0.9f),
-                    shape = RoundedCornerShape(12.dp)
-                )
+                .background(if (pressed) Color.White.copy(alpha = 0.72f) else Color.White)
         )
     }
 }
