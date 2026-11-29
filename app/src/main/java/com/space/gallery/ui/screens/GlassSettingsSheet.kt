@@ -394,7 +394,7 @@ fun GlassSettingsOverlay(
                             LiquidGlassToggle(
                                 checked = config.showDateHeaders,
                                 accentColor = accent,
-                                onCheckedChange = { onUpdateConfig { it.copy(showDateHeaders = it) } }
+                                onCheckedChange = { enabled -> onUpdateConfig { it.copy(showDateHeaders = enabled) } }
                             )
                         }
 
@@ -413,7 +413,7 @@ fun GlassSettingsOverlay(
                             LiquidGlassToggle(
                                 checked = config.showGridBadges,
                                 accentColor = accent,
-                                onCheckedChange = { onUpdateConfig { it.copy(showGridBadges = it) } }
+                                onCheckedChange = { enabled -> onUpdateConfig { it.copy(showGridBadges = enabled) } }
                             )
                         }
                     }
