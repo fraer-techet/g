@@ -31,7 +31,7 @@ data class SpaceUiState(
     val selectedDuplicateIds: Set<Long> = emptySet(),
     val categoryCounts: Map<SmartCategory, Int> = emptyMap(),
     val categorySizes: Map<SmartCategory, Long> = emptyMap(),
-    val selectedTab: SpaceTab = SpaceTab.FEED,
+    val selectedTab: SpaceTab = SpaceTab.LIBRARY,
     val selectedCategory: SmartCategory = SmartCategory.ALL,
     val sortOrder: SortOrder = SortOrder.DATE_DESC,
     val searchQuery: String = "",
@@ -78,11 +78,9 @@ class SpaceViewModel(application: Application) : AndroidViewModel(application) {
             _uiState.update { it.copy(isLoading = true) }
             val rawPhotos = repository.loadAllPhotos(favoriteIds)
 
-            // Sync native favorites back into local store
             rawPhotos.filter { it.isFavorite }.forEach { favoriteIds.add(it.id) }
             prefs.saveFavorites(favoriteIds)
 
-            // Instant Stage 1 heuristics so Screenshots & Folders work immediately
             val quickClassified = rawPhotos.map { photo ->
                 photo.copy(categories = organizer.applyFastHeuristics(photo))
             }
@@ -101,7 +99,7 @@ class SpaceViewModel(application: Application) : AndroidViewModel(application) {
                 it.copy(
                     scanProgress = ScanProgress(
                         isScanning = true,
-                        stageTitle = "AI-категории и поиск дубликатов...",
+                        stageTitle = "Space AI...",
                         processed = 0,
                         total = photos.size
                     )
@@ -117,7 +115,7 @@ class SpaceViewModel(application: Application) : AndroidViewModel(application) {
                     photos = synced,
                     scanProgress = ScanProgress(
                         isScanning = true,
-                        stageTitle = "Организация Space ($processed / $total)",
+                        stageTitle = "Анализ $processed / $total",
                         processed = processed,
                         total = total
                     )
@@ -162,12 +160,7 @@ class SpaceViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         _uiState.update { state ->
-            val filtered = filterAndSort(
-                photos = photos,
-                category = state.selectedCategory,
-                query = state.searchQuery,
-                sortOrder = state.sortOrder
-            )
+            val filtered = filterAndSort(photos, state.selectedCategory, state.searchQuery, state.sortOrder)
             state.copy(
                 allPhotos = photos,
                 filteredPhotos = filtered,
@@ -213,13 +206,13 @@ class SpaceViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(selectedTab = tab) }
     }
 
-    fun selectCategory(category: SmartCategory, switchToFeed: Boolean = false) {
+    fun selectCategory(category: SmartCategory, switchToLibrary: Boolean = false) {
         _uiState.update { state ->
             val filtered = filterAndSort(state.allPhotos, category, state.searchQuery, state.sortOrder)
             state.copy(
                 selectedCategory = category,
                 filteredPhotos = filtered,
-                selectedTab = if (switchToFeed) SpaceTab.FEED else state.selectedTab
+                selectedTab = if (switchToLibrary) SpaceTab.LIBRARY else state.selectedTab
             )
         }
     }
@@ -248,20 +241,16 @@ class SpaceViewModel(application: Application) : AndroidViewModel(application) {
 
     fun cycleGridColumns() {
         val next = when (_uiState.value.gridColumns) {
-            2 -> 3
             3 -> 4
-            else -> 2
+            4 -> 5
+            else -> 3
         }
         prefs.saveGridColumns(next)
         _uiState.update { it.copy(gridColumns = next) }
     }
 
     fun toggleFavorite(photoId: Long) {
-        if (photoId in favoriteIds) {
-            favoriteIds.remove(photoId)
-        } else {
-            favoriteIds.add(photoId)
-        }
+        if (photoId in favoriteIds) favoriteIds.remove(photoId) else favoriteIds.add(photoId)
         prefs.saveFavorites(favoriteIds)
 
         val updated = _uiState.value.allPhotos.map {
@@ -319,11 +308,12 @@ class SpaceViewModel(application: Application) : AndroidViewModel(application) {
     fun applyGlassPreset(preset: GlassPreset) {
         val updated = _uiState.value.glassConfig.copy(
             preset = preset,
-            refraction = preset.refraction,
-            chromatic = preset.chromatic,
-            blurAmount = preset.blurAmount,
+            refractionDp = preset.refractionDp,
+            chromaticDp = preset.chromaticDp,
+            blurDp = preset.blurDp,
             tintAlpha = preset.tintAlpha,
-            specularStrength = preset.specularStrength
+            specularStrength = preset.specularStrength,
+            magnification = preset.magnification
         )
         prefs.saveGlassConfig(updated)
         _uiState.update { it.copy(glassConfig = updated) }

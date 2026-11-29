@@ -21,8 +21,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Icon
@@ -58,7 +60,7 @@ fun GlassSettingsOverlay(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.52f))
+                .background(Color.Black.copy(alpha = 0.38f))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null
@@ -79,11 +81,15 @@ fun GlassSettingsOverlay(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null
                         ) {},
-                    cornerRadius = 30.dp,
+                    cornerRadius = 32.dp,
                     config = config,
-                    tintColor = Color(0xFF0E1018)
+                    modalFallbackColor = Color(0xFF12141C)
                 ) {
-                    Column(modifier = Modifier.padding(20.dp)) {
+                    Column(
+                        modifier = Modifier
+                            .verticalScroll(rememberScrollState())
+                            .padding(22.dp)
+                    ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -94,14 +100,14 @@ fun GlassSettingsOverlay(
                                     text = "Оптика Liquid Glass",
                                     color = Color.White,
                                     fontSize = 18.sp,
-                                    fontWeight = FontWeight.SemiBold
+                                    fontWeight = FontWeight.Bold
                                 )
                                 Text(
                                     text = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
-                                        "AGSL GPU-шейдер активен (Android ${Build.VERSION.RELEASE})"
+                                        "AGSL GPU-линза · Android ${Build.VERSION.RELEASE}"
                                     else
-                                        "Режим совместимости (требуется Android 13+ для AGSL)",
-                                    color = Color.White.copy(alpha = 0.5f),
+                                        "Нужен Android 13+ для GPU-преломления",
+                                    color = Color.White.copy(alpha = 0.55f),
                                     fontSize = 11.sp
                                 )
                             }
@@ -109,7 +115,7 @@ fun GlassSettingsOverlay(
                                 modifier = Modifier
                                     .size(34.dp)
                                     .clip(CircleShape)
-                                    .background(Color.White.copy(alpha = 0.12f))
+                                    .background(Color.White.copy(alpha = 0.14f))
                                     .clickable { onDismiss() },
                                 contentAlignment = Alignment.Center
                             ) {
@@ -124,31 +130,30 @@ fun GlassSettingsOverlay(
 
                         Spacer(modifier = Modifier.height(16.dp))
 
-                        // Generation / Style Presets (iOS 26 Clear / iOS 27 Default / Tinted)
+                        // Generation Segmented Presets
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.08f))
+                                .padding(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             GlassPreset.entries.forEach { preset ->
                                 val active = config.preset == preset
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .clip(RoundedCornerShape(16.dp))
-                                        .background(if (active) Color.White else Color.White.copy(alpha = 0.08f))
-                                        .border(
-                                            1.dp,
-                                            if (active) Color.White else Color.White.copy(alpha = 0.14f),
-                                            RoundedCornerShape(16.dp)
-                                        )
+                                        .clip(CircleShape)
+                                        .background(if (active) Color.White else Color.Transparent)
                                         .clickable { onSelectPreset(preset) }
-                                        .padding(vertical = 10.dp),
+                                        .padding(vertical = 9.dp),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
                                         text = preset.label,
-                                        color = if (active) Color.Black else Color.White.copy(alpha = 0.86f),
-                                        fontSize = 11.sp,
+                                        color = if (active) Color.Black else Color.White.copy(alpha = 0.85f),
+                                        fontSize = 12.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         maxLines = 1
                                     )
@@ -164,8 +169,8 @@ fun GlassSettingsOverlay(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "GPU-преломление AGSL",
-                                color = Color.White.copy(alpha = 0.9f),
+                                text = "Живое преломление AGSL",
+                                color = Color.White,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Medium
                             )
@@ -180,36 +185,54 @@ fun GlassSettingsOverlay(
                         Spacer(modifier = Modifier.height(16.dp))
 
                         LiquidGlassSlider(
-                            label = "Сила преломления линзы",
-                            value = config.refraction,
-                            valueRange = 0f..40f,
-                            valueDisplay = "${config.refraction.toInt()} px",
-                            onValueChange = { v -> onUpdateConfig { it.copy(refraction = v) } }
+                            label = "Сила преломления граней",
+                            value = config.refractionDp,
+                            valueRange = 0f..48f,
+                            valueDisplay = "${config.refractionDp.toInt()} dp",
+                            onValueChange = { v -> onUpdateConfig { it.copy(refractionDp = v) } }
                         )
                         Spacer(modifier = Modifier.height(12.dp))
 
                         LiquidGlassSlider(
-                            label = "Хроматическая аберрация RGB",
-                            value = config.chromatic,
+                            label = "Хроматическая дисперсия RGB",
+                            value = config.chromaticDp,
+                            valueRange = 0f..8f,
+                            valueDisplay = String.format("%.1f", config.chromaticDp),
+                            onValueChange = { v -> onUpdateConfig { it.copy(chromaticDp = v) } }
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        LiquidGlassSlider(
+                            label = "Увеличение линзы (Zoom)",
+                            value = config.magnification,
+                            valueRange = 0f..0.18f,
+                            valueDisplay = "+${(config.magnification * 100).toInt()}%",
+                            onValueChange = { v -> onUpdateConfig { it.copy(magnification = v) } }
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        LiquidGlassSlider(
+                            label = "Матовость (Clear ↔ Frost)",
+                            value = config.blurDp,
                             valueRange = 0f..6f,
-                            valueDisplay = String.format("%.1f", config.chromatic),
-                            onValueChange = { v -> onUpdateConfig { it.copy(chromatic = v) } }
+                            valueDisplay = String.format("%.1f", config.blurDp),
+                            onValueChange = { v -> onUpdateConfig { it.copy(blurDp = v) } }
                         )
                         Spacer(modifier = Modifier.height(12.dp))
 
                         LiquidGlassSlider(
-                            label = "Clear ↔ Tinted (тонировка)",
+                            label = "Тонировка стекла",
                             value = config.tintAlpha,
-                            valueRange = 0.04f..0.48f,
+                            valueRange = 0.02f..0.46f,
                             valueDisplay = "${(config.tintAlpha * 100).toInt()}%",
                             onValueChange = { v -> onUpdateConfig { it.copy(tintAlpha = v) } }
                         )
                         Spacer(modifier = Modifier.height(12.dp))
 
                         LiquidGlassSlider(
-                            label = "Яркость бликов по кромке",
+                            label = "Спекулярный блик по кромке",
                             value = config.specularStrength,
-                            valueRange = 0.1f..1.0f,
+                            valueRange = 0.15f..1.25f,
                             valueDisplay = "${(config.specularStrength * 100).toInt()}%",
                             onValueChange = { v -> onUpdateConfig { it.copy(specularStrength = v) } }
                         )

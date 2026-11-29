@@ -12,7 +12,7 @@ data class CachedAnalysis(
 )
 
 class SpacePreferences(context: Context) {
-    private val prefs = context.getSharedPreferences("space_gallery_prefs", Context.MODE_PRIVATE)
+    private val prefs = context.getSharedPreferences("space_gallery_v3_prefs", Context.MODE_PRIVATE)
     private val cachePrefs = context.getSharedPreferences("space_analysis_cache", Context.MODE_PRIVATE)
 
     fun loadFavorites(): Set<Long> {
@@ -24,22 +24,23 @@ class SpacePreferences(context: Context) {
         prefs.edit().putStringSet("favorite_ids", ids.map { it.toString() }.toSet()).apply()
     }
 
-    fun loadGridColumns(): Int = prefs.getInt("grid_columns", 3).coerceIn(2, 4)
+    fun loadGridColumns(): Int = prefs.getInt("grid_columns", 3).coerceIn(3, 5)
 
     fun saveGridColumns(columns: Int) {
-        prefs.edit().putInt("grid_columns", columns.coerceIn(2, 4)).apply()
+        prefs.edit().putInt("grid_columns", columns.coerceIn(3, 5)).apply()
     }
 
     fun loadGlassConfig(): GlassConfig {
-        val presetName = prefs.getString("glass_preset", GlassPreset.IOS27_DEFAULT.name)
-        val preset = GlassPreset.entries.firstOrNull { it.name == presetName } ?: GlassPreset.IOS27_DEFAULT
+        val presetName = prefs.getString("glass_preset", GlassPreset.IOS26_CLEAR.name)
+        val preset = GlassPreset.entries.firstOrNull { it.name == presetName } ?: GlassPreset.IOS26_CLEAR
         return GlassConfig(
             preset = preset,
-            refraction = prefs.getFloat("glass_refraction", preset.refraction),
-            chromatic = prefs.getFloat("glass_chromatic", preset.chromatic),
-            blurAmount = prefs.getFloat("glass_blur", preset.blurAmount),
+            refractionDp = prefs.getFloat("glass_refraction_dp", preset.refractionDp),
+            chromaticDp = prefs.getFloat("glass_chromatic_dp", preset.chromaticDp),
+            blurDp = prefs.getFloat("glass_blur_dp", preset.blurDp),
             tintAlpha = prefs.getFloat("glass_tint", preset.tintAlpha),
             specularStrength = prefs.getFloat("glass_spec", preset.specularStrength),
+            magnification = prefs.getFloat("glass_mag", preset.magnification),
             shaderEnabled = prefs.getBoolean("glass_shader_enabled", true)
         )
     }
@@ -47,11 +48,12 @@ class SpacePreferences(context: Context) {
     fun saveGlassConfig(config: GlassConfig) {
         prefs.edit()
             .putString("glass_preset", config.preset.name)
-            .putFloat("glass_refraction", config.refraction)
-            .putFloat("glass_chromatic", config.chromatic)
-            .putFloat("glass_blur", config.blurAmount)
+            .putFloat("glass_refraction_dp", config.refractionDp)
+            .putFloat("glass_chromatic_dp", config.chromaticDp)
+            .putFloat("glass_blur_dp", config.blurDp)
             .putFloat("glass_tint", config.tintAlpha)
             .putFloat("glass_spec", config.specularStrength)
+            .putFloat("glass_mag", config.magnification)
             .putBoolean("glass_shader_enabled", config.shaderEnabled)
             .apply()
     }
@@ -87,9 +89,7 @@ class SpacePreferences(context: Context) {
             put("cats", JSONArray(analysis.categories.map { it.id }))
             put("tags", JSONArray(analysis.aiTags))
             put("hasHash", analysis.dHash != null)
-            if (analysis.dHash != null) {
-                put("hash", analysis.dHash)
-            }
+            if (analysis.dHash != null) put("hash", analysis.dHash)
         }
         cachePrefs.edit().putString("p_$photoId", json.toString()).apply()
     }

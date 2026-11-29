@@ -45,7 +45,6 @@ import coil.request.ImageRequest
 import com.space.gallery.SpaceUiState
 import com.space.gallery.data.PhotoItem
 import com.space.gallery.data.formatFileSize
-import com.space.gallery.ui.glass.LiquidGlassSurface
 
 @Composable
 fun DuplicatesScreen(
@@ -65,102 +64,95 @@ fun DuplicatesScreen(
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(
-            start = 14.dp,
-            end = 14.dp,
+            start = 16.dp,
+            end = 16.dp,
             top = topPadding,
             bottom = bottomPadding
         ),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Summary Cleaner Banner
         item {
-            LiquidGlassSurface(
-                modifier = Modifier.fillMaxWidth(),
-                cornerRadius = 26.dp,
-                config = state.glassConfig,
-                tintColor = Color(0xFF11131B)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(26.dp))
+                    .background(Color.White.copy(alpha = 0.07f))
+                    .border(0.8.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(26.dp))
+                    .padding(18.dp)
             ) {
-                Column(modifier = Modifier.padding(18.dp)) {
+                Text(
+                    text = if (state.duplicateGroups.isEmpty())
+                        "Дубликаты не найдены"
+                    else
+                        "Можно освободить ${formatFileSize(state.totalReclaimableDuplicateBytes)}",
+                    color = Color.White,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = if (state.duplicateGroups.isEmpty())
+                        "64-битный перцептивный анализ dHash проверяет точные и сжатые копии"
+                    else
+                        "${state.duplicateGroups.size} групп · лучшие оригиналы автоматически сохранены",
+                    color = Color.White.copy(alpha = 0.55f),
+                    fontSize = 12.sp
+                )
+
+                if (state.duplicateGroups.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(14.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Column {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.12f))
+                                .clickable { onSelectAllRedundant() }
+                                .padding(vertical = 12.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
                             Text(
-                                text = "Поиск дубликатов (dHash)",
+                                text = "Выбрать лишние",
                                 color = Color.White,
-                                fontSize = 16.sp,
+                                fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
-                            Spacer(modifier = Modifier.height(3.dp))
-                            Text(
-                                text = if (state.duplicateGroups.isEmpty())
-                                    "Точные и похожие копии не найдены"
-                                else
-                                    "${state.duplicateGroups.size} групп · можно освободить ${formatFileSize(state.totalReclaimableDuplicateBytes)}",
-                                color = Color.White.copy(alpha = 0.56f),
-                                fontSize = 12.sp
-                            )
                         }
-                    }
 
-                    if (state.duplicateGroups.isNotEmpty()) {
-                        Spacer(modifier = Modifier.height(14.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .background(Color.White.copy(alpha = 0.10f))
-                                    .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(16.dp))
-                                    .clickable { onSelectAllRedundant() }
-                                    .padding(vertical = 12.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = "Автовыбор лишних",
-                                    color = Color.White,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Medium
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(CircleShape)
+                                .background(
+                                    if (selectedPhotos.isNotEmpty()) Color(0xFFFF453A)
+                                    else Color.White.copy(alpha = 0.06f)
                                 )
-                            }
-
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .background(
-                                        if (selectedPhotos.isNotEmpty()) Color(0xFFFB7185)
-                                        else Color.White.copy(alpha = 0.06f)
-                                    )
-                                    .clickable(enabled = selectedPhotos.isNotEmpty()) {
-                                        onTrashSelected(selectedPhotos)
-                                    }
-                                    .padding(vertical = 12.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.DeleteOutline,
-                                        contentDescription = null,
-                                        tint = if (selectedPhotos.isNotEmpty()) Color.Black else Color.White.copy(alpha = 0.35f),
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(
-                                        text = if (selectedPhotos.isNotEmpty())
-                                            "В корзину (${selectedPhotos.size} · ${formatFileSize(selectedBytes)})"
-                                        else "Ничего не выбрано",
-                                        color = if (selectedPhotos.isNotEmpty()) Color.Black else Color.White.copy(alpha = 0.35f),
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1
-                                    )
+                                .clickable(enabled = selectedPhotos.isNotEmpty()) {
+                                    onTrashSelected(selectedPhotos)
                                 }
+                                .padding(vertical = 12.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Rounded.DeleteOutline,
+                                    contentDescription = null,
+                                    tint = if (selectedPhotos.isNotEmpty()) Color.White else Color.White.copy(alpha = 0.35f),
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(5.dp))
+                                Text(
+                                    text = if (selectedPhotos.isNotEmpty())
+                                        "Удалить (${selectedPhotos.size} · ${formatFileSize(selectedBytes)})"
+                                    else "Пусто",
+                                    color = if (selectedPhotos.isNotEmpty()) Color.White else Color.White.copy(alpha = 0.35f),
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1
+                                )
                             }
                         }
                     }
@@ -173,168 +165,150 @@ fun DuplicatesScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 72.dp, horizontal = 24.dp),
+                        .padding(vertical = 84.dp, horizontal = 24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(64.dp)
+                            .size(60.dp)
                             .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.07f))
-                            .border(1.dp, Color.White.copy(alpha = 0.14f), CircleShape),
+                            .background(Color.White.copy(alpha = 0.07f)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.FilterNone,
                             contentDescription = null,
-                            tint = Color.White.copy(alpha = 0.55f),
+                            tint = Color.White.copy(alpha = 0.5f),
                             modifier = Modifier.size(26.dp)
                         )
                     }
                     Spacer(modifier = Modifier.height(14.dp))
                     Text(
-                        text = if (state.scanProgress.isScanning) "Идёт анализ галереи..." else "Галерея идеально чистая",
+                        text = if (state.scanProgress.isScanning) "Идёт поиск дубликатов..." else "Галерея чистая",
                         color = Color.White,
-                        fontSize = 16.sp,
+                        fontSize = 17.sp,
                         fontWeight = FontWeight.SemiBold
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = "Space сравнивает 64-битные перцептивные отпечатки каждого снимка, включая сжатые копии.",
-                        color = Color.White.copy(alpha = 0.5f),
-                        fontSize = 12.sp
                     )
                 }
             }
         } else {
             items(state.duplicateGroups, key = { it.groupId }) { group ->
-                LiquidGlassSurface(
-                    modifier = Modifier.fillMaxWidth(),
-                    cornerRadius = 22.dp,
-                    config = state.glassConfig,
-                    tintColor = Color(0xFF0E1017)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(Color.White.copy(alpha = 0.05f))
+                        .padding(14.dp)
                 ) {
-                    Column(modifier = Modifier.padding(14.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "Группа #${group.groupId} · ${group.photos.size} фото",
-                                color = Color.White,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Text(
-                                text = if (group.similarityPercent == 100) "100% копия" else "${group.similarityPercent}% похожи",
-                                color = Color(0xFF7DD3FC),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(Color(0xFF7DD3FC).copy(alpha = 0.14f))
-                                    .padding(horizontal = 8.dp, vertical = 3.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "${group.photos.size} похожих фото",
+                            color = Color.White,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = if (group.similarityPercent == 100) "100% копия" else "${group.similarityPercent}%",
+                            color = Color(0xFF64D2FF),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
 
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            items(group.photos, key = { it.id }) { photo ->
-                                val isBest = photo.id == group.bestPhotoId
-                                val isSelected = photo.id in state.selectedDuplicateIds
-                                val indexInGroup = group.photos.indexOf(photo)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(group.photos, key = { it.id }) { photo ->
+                            val isBest = photo.id == group.bestPhotoId
+                            val isSelected = photo.id in state.selectedDuplicateIds
+                            val idx = group.photos.indexOf(photo)
+
+                            Box(
+                                modifier = Modifier
+                                    .width(142.dp)
+                                    .aspectRatio(0.84f)
+                                    .clip(RoundedCornerShape(18.dp))
+                                    .border(
+                                        width = if (isSelected) 2.dp else 0.dp,
+                                        color = if (isSelected) Color(0xFFFF453A) else Color.Transparent,
+                                        shape = RoundedCornerShape(18.dp)
+                                    )
+                                    .clickable { onPreviewGroup(group.photos, idx) }
+                            ) {
+                                AsyncImage(
+                                    model = ImageRequest.Builder(context)
+                                        .data(photo.uri)
+                                        .size(340)
+                                        .crossfade(160)
+                                        .build(),
+                                    contentDescription = photo.displayName,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
+                                )
 
                                 Box(
                                     modifier = Modifier
-                                        .width(136.dp)
-                                        .aspectRatio(0.86f)
-                                        .clip(RoundedCornerShape(16.dp))
-                                        .background(Color(0xFF151822))
-                                        .border(
-                                            width = if (isSelected) 2.dp else 1.dp,
-                                            color = when {
-                                                isSelected -> Color(0xFFFB7185)
-                                                isBest -> Color(0xFF86EFAC).copy(alpha = 0.7f)
-                                                else -> Color.White.copy(alpha = 0.12f)
-                                            },
-                                            shape = RoundedCornerShape(16.dp)
-                                        )
-                                        .clickable { onPreviewGroup(group.photos, indexInGroup) }
-                                ) {
-                                    AsyncImage(
-                                        model = ImageRequest.Builder(context)
-                                            .data(photo.uri)
-                                            .size(340)
-                                            .crossfade(160)
-                                            .build(),
-                                        contentDescription = photo.displayName,
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier.fillMaxSize()
-                                    )
-
-                                    Box(
-                                        modifier = Modifier
-                                            .align(Alignment.BottomCenter)
-                                            .fillMaxWidth()
-                                            .height(52.dp)
-                                            .background(
-                                                Brush.verticalGradient(
-                                                    listOf(Color.Transparent, Color.Black.copy(alpha = 0.82f))
-                                                )
+                                        .align(Alignment.BottomCenter)
+                                        .fillMaxWidth()
+                                        .height(50.dp)
+                                        .background(
+                                            Brush.verticalGradient(
+                                                listOf(Color.Transparent, Color.Black.copy(alpha = 0.80f))
                                             )
-                                    )
-
-                                    if (isBest) {
-                                        Text(
-                                            text = "Лучший",
-                                            color = Color.Black,
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            modifier = Modifier
-                                                .align(Alignment.TopStart)
-                                                .padding(8.dp)
-                                                .clip(RoundedCornerShape(8.dp))
-                                                .background(Color(0xFF86EFAC))
-                                                .padding(horizontal = 7.dp, vertical = 2.dp)
                                         )
-                                    }
+                                )
 
-                                    // Selection check button
-                                    Box(
+                                if (isBest) {
+                                    Text(
+                                        text = "Лучший",
+                                        color = Color.Black,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
                                         modifier = Modifier
-                                            .align(Alignment.TopEnd)
-                                            .padding(6.dp)
-                                            .clip(CircleShape)
-                                            .background(Color.Black.copy(alpha = 0.55f))
-                                            .clickable { onToggleSelect(photo.id) }
-                                            .padding(4.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = if (isSelected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
-                                            contentDescription = "Выбрать",
-                                            tint = if (isSelected) Color(0xFFFB7185) else Color.White.copy(alpha = 0.8f),
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    }
-
-                                    Column(
-                                        modifier = Modifier
-                                            .align(Alignment.BottomStart)
+                                            .align(Alignment.TopStart)
                                             .padding(8.dp)
-                                    ) {
-                                        Text(
-                                            text = formatFileSize(photo.sizeBytes),
-                                            color = Color.White,
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.SemiBold
-                                        )
-                                        Text(
-                                            text = "${photo.width}×${photo.height}",
-                                            color = Color.White.copy(alpha = 0.65f),
-                                            fontSize = 10.sp
-                                        )
-                                    }
+                                            .clip(CircleShape)
+                                            .background(Color(0xFF30D158))
+                                            .padding(horizontal = 8.dp, vertical = 3.dp)
+                                    )
+                                }
+
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .padding(7.dp)
+                                        .clip(CircleShape)
+                                        .background(Color.Black.copy(alpha = 0.45f))
+                                        .clickable { onToggleSelect(photo.id) }
+                                        .padding(3.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = if (isSelected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                                        contentDescription = "Выбрать",
+                                        tint = if (isSelected) Color(0xFFFF453A) else Color.White,
+                                        modifier = Modifier.size(21.dp)
+                                    )
+                                }
+
+                                Column(
+                                    modifier = Modifier
+                                        .align(Alignment.BottomStart)
+                                        .padding(9.dp)
+                                ) {
+                                    Text(
+                                        text = formatFileSize(photo.sizeBytes),
+                                        color = Color.White,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    Text(
+                                        text = "${photo.width}×${photo.height}",
+                                        color = Color.White.copy(alpha = 0.68f),
+                                        fontSize = 10.sp
+                                    )
                                 }
                             }
                         }

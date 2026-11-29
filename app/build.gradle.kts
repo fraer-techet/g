@@ -12,8 +12,8 @@ android {
         applicationId = "com.space.gallery"
         minSdk = 29
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0-liquid"
+        versionCode = 3
+        versionName = "2.0.0-liquid-ios26"
 
         vectorDrawables {
             useSupportLibrary = true
@@ -67,16 +67,10 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
 
-    // Fast image decoding & caching for MediaStore URIs
     implementation("io.coil-kt:coil-compose:2.7.0")
-
-    // EXIF metadata extraction
     implementation("androidx.exifinterface:exifinterface:1.3.7")
-
-    // Offline on-device AI image labeling (no Firebase required)
     implementation("com.google.mlkit:image-labeling:17.0.9")
 
-    // Coroutines
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.8.1")
 }

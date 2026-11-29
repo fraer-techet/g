@@ -30,10 +30,10 @@ jobs:
       - name: Rename APK
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk dist/SpaceGallery-LiquidGlass.apk
+          cp app/build/outputs/apk/debug/app-debug.apk dist/SpaceGallery-LiquidGlass-v3.apk
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: SpaceGallery-LiquidGlass-APK
-          path: dist/SpaceGallery-LiquidGlass.apk
+          name: SpaceGallery-LiquidGlass-v3-APK
+          path: dist/SpaceGallery-LiquidGlass-v3.apk

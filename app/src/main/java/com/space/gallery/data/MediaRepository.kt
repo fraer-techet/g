@@ -35,14 +35,12 @@ class MediaRepository(private val context: Context) {
             }
         }.toTypedArray()
 
-        val sortOrder = "${MediaStore.Images.Media.DATE_ADDED} DESC"
-
         context.contentResolver.query(
             collection,
             projection,
             "${MediaStore.Images.Media.SIZE} > 0",
             null,
-            sortOrder
+            "${MediaStore.Images.Media.DATE_ADDED} DESC"
         )?.use { cursor ->
             val idCol = cursor.getColumnIndexOrThrow(MediaStore.Images.Media._ID)
             val nameCol = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.DISPLAY_NAME)
@@ -62,36 +60,24 @@ class MediaRepository(private val context: Context) {
 
             while (cursor.moveToNext()) {
                 val id = cursor.getLong(idCol)
-                val contentUri = ContentUris.withAppendedId(
-                    MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
-                    id
-                )
-                val name = cursor.getString(nameCol) ?: "IMG_$id"
-                val bucket = cursor.getString(bucketCol) ?: "Галерея"
-                val relPath = if (relPathCol >= 0) cursor.getString(relPathCol) ?: "" else ""
-                val dateAdded = cursor.getLong(dateAddedCol)
-                val dateTaken = cursor.getLong(dateTakenCol)
-                val size = cursor.getLong(sizeCol)
-                val width = cursor.getInt(widthCol)
-                val height = cursor.getInt(heightCol)
-                val mime = cursor.getString(mimeCol) ?: "image/jpeg"
+                val uri = ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id)
                 val sysFav = if (favCol >= 0) cursor.getInt(favCol) == 1 else false
-
-                val item = PhotoItem(
-                    id = id,
-                    uri = contentUri,
-                    displayName = name,
-                    bucketName = bucket,
-                    relativePath = relPath,
-                    dateAddedSec = dateAdded,
-                    dateTakenMs = dateTaken,
-                    sizeBytes = size,
-                    width = width,
-                    height = height,
-                    mimeType = mime,
-                    isFavorite = sysFav || (id in localFavorites)
+                photos.add(
+                    PhotoItem(
+                        id = id,
+                        uri = uri,
+                        displayName = cursor.getString(nameCol) ?: "IMG_$id",
+                        bucketName = cursor.getString(bucketCol) ?: "Галерея",
+                        relativePath = if (relPathCol >= 0) cursor.getString(relPathCol) ?: "" else "",
+                        dateAddedSec = cursor.getLong(dateAddedCol),
+                        dateTakenMs = cursor.getLong(dateTakenCol),
+                        sizeBytes = cursor.getLong(sizeCol),
+                        width = cursor.getInt(widthCol),
+                        height = cursor.getInt(heightCol),
+                        mimeType = cursor.getString(mimeCol) ?: "image/jpeg",
+                        isFavorite = sysFav || (id in localFavorites)
+                    )
                 )
-                photos.add(item)
             }
         }
         photos

@@ -55,26 +55,23 @@ class MetadataExtractor(private val context: Context) {
                 }
             }
         } catch (_: Exception) {
-            // Non-EXIF PNG/WEBP safely ignored
         }
 
         val cameraFull = when {
-            !make.isNullOrBlank() && !model.isNullOrBlank() -> {
+            !make.isNullOrBlank() && !model.isNullOrBlank() ->
                 if (model!!.startsWith(make!!, ignoreCase = true)) model else "$make $model"
-            }
             !model.isNullOrBlank() -> model
             !make.isNullOrBlank() -> make
             else -> null
         }
 
-        val lensParts = listOfNotNull(focal, aperture, exposure, iso?.let { "ISO $it" })
-        val lensSummary = lensParts.takeIf { it.isNotEmpty() }?.joinToString(" · ")
+        val lensSummary = listOfNotNull(focal, aperture, exposure, iso?.let { "ISO $it" })
+            .takeIf { it.isNotEmpty() }
+            ?.joinToString(" · ")
 
         val mp = (exifWidth.toLong() * exifHeight.toLong()) / 1_000_000.0
         val mpText = if (mp >= 0.1) String.format(Locale.US, "%.1f Мп", mp) else "—"
         val dimText = if (exifWidth > 0 && exifHeight > 0) "$exifWidth × $exifHeight" else "Неизвестно"
-
-        val palette = extractPalette(photo)
 
         PhotoMetadata(
             displayName = photo.displayName,
@@ -91,7 +88,7 @@ class MetadataExtractor(private val context: Context) {
             aperture = aperture,
             focalLength = focal,
             gpsCoordinates = gps,
-            paletteColors = palette
+            paletteColors = extractPalette(photo)
         )
     }
 
@@ -109,24 +106,15 @@ class MetadataExtractor(private val context: Context) {
             for (y in 0 until 8) {
                 for (x in 0 until 8) {
                     val px = small.getPixel(x, y)
-                    // Quantize to 32-step buckets to find distinct dominant tones
-                    val r = (android.graphics.Color.red(px) / 32) * 32 + 16
-                    val g = (android.graphics.Color.green(px) / 32) * 32 + 16
-                    val b = (android.graphics.Color.blue(px) / 32) * 32 + 16
-                    val quantized = android.graphics.Color.rgb(
-                        r.coerceAtMost(255),
-                        g.coerceAtMost(255),
-                        b.coerceAtMost(255)
-                    )
-                    buckets[quantized] = (buckets[quantized] ?: 0) + 1
+                    val r = ((android.graphics.Color.red(px) / 32) * 32 + 16).coerceAtMost(255)
+                    val g = ((android.graphics.Color.green(px) / 32) * 32 + 16).coerceAtMost(255)
+                    val b = ((android.graphics.Color.blue(px) / 32) * 32 + 16).coerceAtMost(255)
+                    val q = android.graphics.Color.rgb(r, g, b)
+                    buckets[q] = (buckets[q] ?: 0) + 1
                 }
             }
             small.recycle()
-
-            buckets.entries
-                .sortedByDescending { it.value }
-                .take(5)
-                .map { Color(it.key) }
+            buckets.entries.sortedByDescending { it.value }.take(5).map { Color(it.key) }
         } catch (_: Exception) {
             emptyList()
         }
