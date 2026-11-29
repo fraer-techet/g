@@ -1,0 +1,2 @@
+-keep class com.space.gallery.** { *; }
+-dontwarn com.google.mlkit.**
